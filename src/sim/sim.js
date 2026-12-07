@@ -1,5 +1,6 @@
-// The game rules: zombies, waves, base, building damage and events. Pure and deterministic.
+// The game rules: zombies, waves, base, defenses, fires, building damage and events. Pure and deterministic.
 import { makeRng } from './rng.js';
+import { makeGrid } from './grid.js';
 
 export const ZOMBIE_TYPES = ['walker', 'runner', 'brute']; // z.type holds the index
 
@@ -57,6 +58,9 @@ export function createSim(level, config) {
   const segmentOf = new Uint16Array(capacity);
   const nextBuilding = new Uint16Array(capacity);
   const free = [];
+  const grid = makeGrid(level.size, config.GRID_CELL);
+  const found = []; // scratch for grid queries
+  const positions = new Map(level.positions.map((p) => [p.id, p]));
 
   const state = {
     step: 0,
@@ -169,6 +173,82 @@ export function createSim(level, config) {
     waveStep++;
   }
 
+  function damage(i, amount) {
+    z.hp[i] -= amount;
+    if (z.hp[i] > 0) return;
+    const type = ZOMBIE_TYPES[z.type[i]];
+    state.money += config.ZOMBIE[type].reward;
+    events.push({ kind: 'kill', x: z.x[i], y: z.y[i], type });
+    remove(i);
+  }
+
+  // The live zombie within range that is furthest along its lane, as a share of the lane.
+  function target(defense, range) {
+    const count = grid.query(defense.x, defense.y, range, found);
+    let best = -1;
+    let bestShare = -1;
+    for (let k = 0; k < count; k++) {
+      const i = found[k];
+      if (!z.alive[i]) continue;
+      const share = z.s[i] / lanes[z.lane[i]].length;
+      if (share > bestShare) {
+        best = i;
+        bestShare = share;
+      }
+    }
+    return best;
+  }
+
+  function ignite(x, y, defense, stats) {
+    const radius = stats.fireRadius;
+    state.fires.push({ x, y, radius, timeLeft: stats.burn, dps: stats.dps * config.LEVEL_MULT[defense.level - 1] });
+    events.push({ kind: 'fire', x, y, radius });
+    const reach = radius + config.FIRE_BUILDING_MARGIN;
+    level.buildings.forEach((building, index) => {
+      if (Math.hypot(building.cx - x, building.cy - y) <= reach) raiseStage(index, 2);
+    });
+  }
+
+  function fireDefenses() {
+    for (const defense of state.defenses) {
+      if (defense.cooldown > 0) defense.cooldown -= config.STEP;
+      if (defense.cooldown > 1e-9) continue;
+      defense.cooldown = 0;
+      const stats = config.DEFENSE[defense.type];
+      const i = target(defense, stats.range);
+      if (i < 0) continue;
+      defense.cooldown = stats.cooldown;
+      if (defense.type === 'molotov') {
+        ignite(z.x[i], z.y[i], defense, stats);
+      } else {
+        events.push({ kind: 'shot', type: defense.type, x1: defense.x, y1: defense.y, x2: z.x[i], y2: z.y[i] });
+        damage(i, stats.damage * config.LEVEL_MULT[defense.level - 1]);
+      }
+    }
+  }
+
+  function burnFires() {
+    let kept = 0;
+    for (const fire of state.fires) {
+      const count = grid.query(fire.x, fire.y, fire.radius, found);
+      for (let k = 0; k < count; k++) {
+        if (z.alive[found[k]]) damage(found[k], fire.dps * config.STEP);
+      }
+      fire.timeLeft -= config.STEP;
+      if (fire.timeLeft > 1e-9) state.fires[kept++] = fire;
+    }
+    state.fires.length = kept;
+  }
+
+  function rebuildGrid() {
+    grid.clear();
+    for (let i = 0; i < z.n; i++) {
+      if (z.alive[i]) grid.insert(i, z.x[i], z.y[i]);
+    }
+  }
+
+  const defenseAt = (positionId) => state.defenses.find((d) => d.positionId === positionId);
+
   function checkWaveCleared() {
     if (!state.waveActive || state.aliveCount > 0) return;
     const { groups } = level.waves[state.wave - 1];
@@ -187,7 +267,37 @@ export function createSim(level, config) {
       state.step++;
       if (state.waveActive) spawnDue();
       moveZombies();
-      if (!state.result) checkWaveCleared();
+      if (state.result) return;
+      rebuildGrid();
+      fireDefenses();
+      burnFires();
+      checkWaveCleared();
+    },
+    build(positionId, type) {
+      const position = positions.get(positionId);
+      if (state.result || !position || !Object.hasOwn(config.DEFENSE, type) || defenseAt(positionId)) return false;
+      const { cost } = config.DEFENSE[type];
+      if (state.money < cost) return false;
+      state.money -= cost;
+      state.defenses.push({ positionId, type, level: 1, x: position.x, y: position.y, cooldown: 0, spent: cost });
+      return true;
+    },
+    upgrade(positionId) {
+      const defense = defenseAt(positionId);
+      if (state.result || !defense || defense.level >= config.LEVEL_MULT.length) return false;
+      const cost = config.DEFENSE[defense.type].cost * defense.level;
+      if (state.money < cost) return false;
+      state.money -= cost;
+      defense.spent += cost;
+      defense.level++;
+      return true;
+    },
+    sell(positionId) {
+      const defense = defenseAt(positionId);
+      if (state.result || !defense) return false;
+      state.money += Math.round(config.SELL_REFUND * defense.spent);
+      state.defenses.splice(state.defenses.indexOf(defense), 1);
+      return true;
     },
     startNextWave() {
       if (state.result || state.waveActive || state.wave >= level.waves.length) return false;
