@@ -13,6 +13,11 @@ import { createHud } from './ui/hud.js';
 import { createBuildMenu } from './ui/buildmenu.js';
 import { createHordeMarks } from './ui/hordemarks.js';
 import { findHordes } from './play/hordes.js';
+import { showPauseMenu } from './ui/pausemenu.js';
+import { showEnd } from './ui/endscreen.js';
+import { scoreOf, recordScore } from './play/score.js';
+import { makeCache } from './data/cache.js';
+import { placeKey } from './share.js';
 import { menuFor } from './play/menu.js';
 
 const STRESS_ARMS = ['rifle', 'mg', 'molotov']; // in turn, over the positions
@@ -98,8 +103,11 @@ function listen(canvas, camera, onTap, signal) {
 }
 
 // picture: the address of the aerial picture, or null for the plain map.
-// Resolves to { destroy } or, with the page untouched, to { error } when the place makes no level.
-export async function startGame({ osm, center, picture, config, stress = null, notice = '', onNewPlace }) {
+// `link` is the full address of this place, or null. Without `onNewPlace` there is no way to another.
+// Resolves to { destroy, hasPicture } or, with the page untouched, to { error } when the place makes no level.
+export async function startGame({
+  osm, center, picture, config, stress = null, notice = '', storage, link = null, onReplay, onNewPlace,
+}) {
   const level = generateLevel(osm, center, { x: 0, y: 0 }, config);
   if (level.error) return { error: level.error };
   const stressed = Boolean(stress?.on);
@@ -117,12 +125,49 @@ export async function startGame({ osm, center, picture, config, stress = null, n
   const controls = new AbortController(); // aborting it removes every listener added here
   const { signal } = controls;
   let speed = config.SPEEDS[0];
-  let paused = false;
+  let pauseMenu = null; // the game stands still while it is open
+  let endScreen = null;
+  const resume = () => {
+    pauseMenu?.destroy();
+    pauseMenu = null;
+  };
+  const pause = () => {
+    if (pauseMenu || endScreen) return;
+    select(null);
+    pauseMenu = showPauseMenu($('ui'), {
+      inGame: !sim.state.result,
+      link,
+      onResume: resume,
+      onRestart: onReplay,
+      onNewPlace,
+    });
+  };
   const hud = createHud($('hud'), {
     onNextWave: () => sim.startNextWave(),
     onSpeed: () => { speed = config.SPEEDS[(config.SPEEDS.indexOf(speed) + 1) % config.SPEEDS.length]; },
-    onPause: () => { paused = !paused; },
+    onPause: pause,
   });
+
+  // Once, when the game is decided. The stress test is never decided on screen.
+  const finish = () => {
+    if (endScreen || stressed || !sim.state.result) return;
+    const { result, baseHealth, money, step, wavesCleared, kills } = sim.state;
+    select(null);
+    resume();
+    const score = scoreOf({ result, baseHealth, money, steps: step, wavesCleared }, config);
+    const scores = makeCache(storage, config.STORAGE_KEYS.scores, config.CACHE_MAX_SCORES);
+    const { best, isBest } = recordScore(scores, placeKey(level.center, config), score);
+    endScreen = showEnd($('ui'), {
+      result,
+      score,
+      best,
+      isBest,
+      stats: { wavesCleared, waves: level.waves.length, kills, baseHealth, seconds: step * config.STEP },
+      link,
+      onReplay,
+      onNewPlace,
+    });
+  };
 
   const marks = createHordeMarks($('ui'));
   let hordes = [];
@@ -209,7 +254,6 @@ export async function startGame({ osm, center, picture, config, stress = null, n
       alive: s.aliveCount,
       canStartWave: sim.canStartNextWave(),
       speed,
-      paused,
     };
   };
 
@@ -229,7 +273,7 @@ export async function startGame({ osm, center, picture, config, stress = null, n
     const elapsed = now - last;
     last = now;
     if (elapsed > 0) meter.add(elapsed);
-    if (!paused) {
+    if (!pauseMenu) {
       for (let steps = stepper.advance(elapsed, speed); steps > 0; steps--) {
         sim.step();
         refill();
@@ -255,11 +299,13 @@ export async function startGame({ osm, center, picture, config, stress = null, n
     // Counts sit on the hordes only while the zombies are too small to be seen for themselves.
     const small = config.ZOMBIE.walker.radius * config.ZOMBIE_SCALE * camera.ppm < config.HORDE_MARK_BELOW_PX;
     marks.update(hordes, camera, hud.box(), small);
+    finish();
     request = requestAnimationFrame(frame);
   };
   request = requestAnimationFrame(frame);
 
   return {
+    hasPicture: renderer.hasPicture,
     destroy() {
       if (signal.aborted) return;
       controls.abort();
@@ -269,6 +315,8 @@ export async function startGame({ osm, center, picture, config, stress = null, n
       hud.destroy();
       menu.destroy();
       marks.destroy();
+      resume();
+      endScreen?.destroy();
       // Destroying the renderer loses the canvas's WebGL context for good: the next game gets a new one.
       canvas.replaceWith(canvas.cloneNode(false));
       $('readout').textContent = '';

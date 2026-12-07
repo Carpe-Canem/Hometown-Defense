@@ -7,11 +7,17 @@ import { ZOMBIE_TYPES } from '../sim/sim.js';
 
 const STYLE = CONFIG.RENDER;
 
+let kept = null; // the last picture that loaded, so playing a place again asks no map service for it
+
 function loadImage(url) {
+  if (kept?.url === url) return Promise.resolve(kept.image);
   return new Promise((resolve) => {
     const image = new Image();
     image.crossOrigin = 'anonymous';
-    image.onload = () => resolve(image);
+    image.onload = () => {
+      kept = { url, image };
+      resolve(image);
+    };
     image.onerror = () => resolve(null);
     image.src = url;
   });

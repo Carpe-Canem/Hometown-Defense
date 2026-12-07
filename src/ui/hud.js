@@ -19,7 +19,7 @@ const MARKUP = `
   </div>
 `;
 
-// view: { baseHealth, baseMax, money, wave, waves, alive, canStartWave, speed, paused }
+// view: { baseHealth, baseMax, money, wave, waves, alive, canStartWave, speed }
 export function createHud(root, { onNextWave, onSpeed, onPause }) {
   const hud = document.createElement('div');
   hud.innerHTML = MARKUP;
@@ -63,10 +63,6 @@ export function createHud(root, { onNextWave, onSpeed, onPause }) {
       text('.next', view.wave === 0 ? 'Start wave 1' : 'Next wave');
       put('can', view.canStartWave, (v) => { $('.next').disabled = !v; });
       text('.speed', `${view.speed}x`);
-      put('paused', Boolean(view.paused), (v) => {
-        $('.pause').textContent = v ? '>' : 'II';
-        $('.pause').setAttribute('aria-label', v ? 'Resume' : 'Pause');
-      });
     },
     // One at a time: the newest replaces the one showing.
     toast(message, ms = CONFIG.TOAST_MS) {

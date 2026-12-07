@@ -42,8 +42,32 @@ async function playSample(params) {
   const response = await fetch(`tests/fixtures/${name}.json`);
   if (!response.ok) throw new Error(`Could not load the sample (${response.status}).`);
   const sample = await response.json();
-  const game = await startGame({ osm: sample.osm, center: sample.center, picture: PICTURES[name], config, stress });
-  if (game.error) throw new Error(`This sample does not make a level: ${game.error}`);
+  const storage = deviceStorage();
+  let game = null;
+  const play = async () => {
+    game = await startGame({
+      osm: sample.osm,
+      center: sample.center,
+      picture: PICTURES[name],
+      config,
+      stress,
+      storage,
+      onReplay: () => {
+        game.destroy();
+        play().catch(report);
+      },
+    });
+    if (game.error) throw new Error(`This sample does not make a level: ${game.error}`);
+  };
+  await play();
+}
+
+// A failure with no screen to go back to: say it on the page.
+function report(error) {
+  $('message').textContent = error.message;
+  $('message').hidden = false;
+  document.body.classList.remove('menu');
+  console.error(error);
 }
 
 // The device's storage, or nothing kept where the browser forbids it.
@@ -84,6 +108,7 @@ async function playPlaces() {
       },
     });
     let game = null;
+    let loaded = null; // what the game was built from, to build it again
 
     const newPlace = () => {
       game.destroy();
@@ -91,11 +116,33 @@ async function playPlaces() {
       pick();
     };
 
+    // The same place again, from what is already here: no map service is asked.
+    const replay = async () => {
+      // A picture the game could not draw is not asked for a second time.
+      const data = game.hasPicture || !loaded.picture
+        ? loaded
+        : { ...loaded, picture: null, notice: messageFor('PICTURE_FAILED') };
+      game.destroy();
+      try {
+        game = await build(data);
+      } catch (error) {
+        console.warn(error);
+        pick({ message: messageFor(error.code) });
+      }
+    };
+
     // A game for the loaded data, or null if the player went back in the meantime.
     const build = (data) => {
       const turn = building.then(async () => {
         if (signal.aborted) return null;
-        const built = await startGame({ ...data, config: CONFIG, onNewPlace: newPlace });
+        const built = await startGame({
+          ...data,
+          config: CONFIG,
+          storage,
+          link: `${location.origin}${location.pathname}${encodePlace(place, CONFIG)}`,
+          onReplay: replay,
+          onNewPlace: newPlace,
+        });
         if (!signal.aborted) return built;
         built.destroy?.();
         return null;
@@ -114,6 +161,7 @@ async function playPlaces() {
           onProgress: panel.set,
         });
         panel.set('Building the level…');
+        loaded = data;
         game = await build(data);
         if (!game) return;
         panel.destroy();
@@ -145,9 +193,4 @@ async function playPlaces() {
 const params = new URLSearchParams(location.search);
 const start = params.has('fixture') || params.has('stress') ? playSample(params) : playPlaces();
 
-start.catch((error) => {
-  $('message').textContent = error.message;
-  $('message').hidden = false;
-  document.body.classList.remove('menu');
-  console.error(error);
-});
+start.catch(report);
