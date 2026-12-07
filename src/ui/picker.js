@@ -1,10 +1,10 @@
 // Pick a place: a map to search and move around, and a tap to put the base down.
 import {
-  map as createMap, tileLayer, circleMarker, rectangle,
+  map as createMap, tileLayer, layerGroup, circleMarker, rectangle,
 } from '../../vendor/leaflet-src.esm.js';
 import { makeCache } from '../data/cache.js';
 import { makeGeocoder } from '../data/geocode.js';
-import { makeFrame } from '../geo.js';
+import { makeFrame, pictureTileUrl } from '../geo.js';
 import { messageFor } from '../messages.js';
 
 const MARKUP = `
@@ -74,7 +74,15 @@ export function showPicker(root, { storage, config, initialPlace, message }) {
   else map.setView(PICKER.startCenter, PICKER.startZoom);
 
   const tiles = (url) => tileLayer(url, { maxNativeZoom: PICKER.tileMaxNativeZoom, maxZoom: PICKER.maxZoom });
-  const layers = { satellite: tiles(PICKER.satellite), streets: tiles(PICKER.streets) };
+  // The ready-made satellite tiles stop at tileMaxNativeZoom and blur beyond it,
+  // so closer in, sharp squares of the aerial picture are drawn over them as they arrive.
+  const sharp = tileLayer('', {
+    minZoom: PICKER.tileMaxNativeZoom + 1,
+    maxZoom: PICKER.maxZoom,
+    tileSize: PICKER.sharpTilePx,
+  });
+  sharp.getTileUrl = ({ x, y, z }) => pictureTileUrl(x, y, z, PICKER.sharpTilePx);
+  const layers = { satellite: layerGroup([tiles(PICKER.satellite), sharp]), streets: tiles(PICKER.streets) };
   layers.satellite.addTo(map);
 
   const saveView = () => {

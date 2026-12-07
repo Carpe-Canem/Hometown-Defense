@@ -123,6 +123,7 @@ export const CONFIG = {
     placeZoom: 16, // the 600 m outline fits a portrait phone at this zoom
     maxZoom: 19,
     tileMaxNativeZoom: 16,
+    sharpTilePx: 512, // past that zoom the satellite view adds squares of the level's own aerial picture
     satellite: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',
     streets: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
   },
