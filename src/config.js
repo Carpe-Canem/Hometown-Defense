@@ -80,4 +80,45 @@ export const CONFIG = {
 
   DAMAGE_STAGES: [25, 100, 250], // exposure for damaged, burning, burnt out
   GRID_CELL: 20,
+
+  MAX_ZOOM_PPM: 40, // closest zoom, screen pixels per metre
+  MAX_PIXEL_RATIO: 2,
+  BLOOD_TEXTURE_PX: 2048,
+
+  // Placeholder drawing only. Sizes are metres unless named otherwise.
+  RENDER: {
+    background: 0x111111,
+    ground: 0x23261f,
+    street: 0x4a4a4a,
+    outline: 0x8a8578,
+    outlineWidth: 0.6,
+    lane: 0xff4040,
+    laneAlpha: 0.35,
+    laneWidth: 3,
+    ring: 0xffffff,
+    ringEdge: 0x000000,
+    ringAlpha: 0.85,
+    ringRadius: 4,
+    ringWidth: 0.8,
+    defense: { rifle: 0x3da5ff, mg: 0xffd23f, molotov: 0xff6a2b },
+    defenseRadius: 3,
+    levelPipRadius: 0.8,
+    base: 0x35e06a,
+    baseRadius: 7,
+    baseConnectorWidth: 1.5,
+    zombie: { walker: 0x9be36b, runner: 0xffe14a, brute: 0xd05cff },
+    zombieTexturePx: 32,
+    blood: 0x5c0a0a,
+    bloodAlpha: 0.85,
+    bloodRadius: 0.9,
+    fire: 0xff7a18,
+    fireAlpha: 0.55,
+    fireFlicker: 0.25, // alpha swing
+    shot: 0xfff2b0,
+    shotWidthPx: 1.5,
+    shotMs: 80,
+    damaged: { color: 0x000000, alpha: 0.4 },
+    burning: { color: 0xff6a00, alpha: 0.6 },
+    burnt: { color: 0x000000, alpha: 0.85 },
+  },
 };

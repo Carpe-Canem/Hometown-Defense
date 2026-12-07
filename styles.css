@@ -3,7 +3,11 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #111;
+  color: #eee;
+  font: 14px/1.4 system-ui, sans-serif;
   overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 #stage {
@@ -13,7 +17,49 @@ html, body {
 
 #game {
   display: block;
-  width: 100%;
-  height: 100%;
   touch-action: none;
+}
+
+.panel {
+  position: fixed;
+  padding: 4px 8px;
+  background: rgb(0 0 0 / 0.65);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+#status {
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  max-width: 55%;
+}
+
+#controls {
+  position: fixed;
+  right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+}
+
+button {
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 12px;
+  color: inherit;
+  font: inherit;
+  background: rgb(0 0 0 / 0.75);
+  border: 1px solid #888;
+  border-radius: 6px;
+  touch-action: manipulation;
+}
+
+#credit {
+  position: fixed;
+  left: calc(8px + env(safe-area-inset-left));
+  bottom: calc(4px + env(safe-area-inset-bottom));
+  font-size: 10px;
+  opacity: 0.8;
+  text-shadow: 0 0 3px #000;
+  pointer-events: none;
 }
