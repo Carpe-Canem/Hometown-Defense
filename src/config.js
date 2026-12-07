@@ -78,6 +78,18 @@ export const CONFIG = {
   START_MONEY: 300,
   WAVE_BONUS: 100,
 
+  SPEEDS: [1, 2, 3], // the speed button steps through these
+  // A win: win + perHealth x health + perDollar x money - perSecond x game seconds (at most timeCap).
+  SCORE: { win: 5000, perHealth: 50, perDollar: 1, perSecond: 2, timeCap: 3000, perWaveLost: 200 },
+
+  HORDE_GAP: 30, // metres along a lane that separate two hordes
+  HORDE_MARK_MAX: 12,
+  HORDE_EVERY_MS: 250, // how often hordes are worked out
+  HORDE_MARK_BELOW_PX: 3, // on-screen counts show while a walker is drawn smaller than this radius
+  MARK_INSET_PX: 28, // how far inside the free part of the screen the edge arrows sit
+  TOAST_MS: 2500,
+  NOTICE_MS: 6000, // the message about the place when a game starts
+
   DAMAGE_STAGES: [25, 100, 250], // exposure for damaged, burning, burnt out
   GRID_CELL: 20,
 
@@ -112,7 +124,9 @@ export const CONFIG = {
   NOMINATIM_MIN_INTERVAL_MS: 1000,
   CACHE_MAX_PLACES: 4,
   CACHE_MAX_SEARCHES: 20,
+  CACHE_MAX_SCORES: 50,
   PICTURE_PX: 1536,
+  PICTURE_TIMEOUT_MS: 20000, // after this the game starts on the plain map
   PICTURE_SAMPLE_PX: 16, // side of the copy checked for no coverage
   BLANK_MAX: 8, // every sampled color channel at or below this means no coverage
   SHARE_DECIMALS: 5,
@@ -129,7 +143,7 @@ export const CONFIG = {
   },
   PICKER_MARK: { color: '#35e06a', radius: 8, weight: 2 }, // base dot and play-area outline
   SEARCH_TIMEOUT_MS: 10000,
-  STORAGE_KEYS: { adult: 'hd.adult', lastView: 'hd.lastView', places: 'hd.places', searches: 'hd.searches' },
+  STORAGE_KEYS: { adult: 'hd.adult', lastView: 'hd.lastView', places: 'hd.places', searches: 'hd.searches', scores: 'hd.scores' },
 
   // Placeholder drawing only. Sizes are metres unless named otherwise.
   RENDER: {
