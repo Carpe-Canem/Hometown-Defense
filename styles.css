@@ -216,3 +216,13 @@ button {
 .picker-bottom .fine {
   font-size: 10px;
 }
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+/* While a screen is up the game keeps its size but is not seen or reachable. */
+.menu :is(#stage, #status, #readout, #controls, #credit) {
+  visibility: hidden;
+}
