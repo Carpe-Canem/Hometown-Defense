@@ -119,8 +119,9 @@ A short loading screen while the game fetches street and building data, fetches 
 - Drag to pan, pinch or scroll wheel to zoom, within the play area.
 - Tap an empty position to open a small build menu. Tap a defense to upgrade or sell it.
 - Because zombies are human-sized, they are only visible when zoomed in. When zoomed out, each horde is shown as a marker with its size, and the edges of the screen point to hordes that are off-screen **(call)**.
-- Waves start when the player presses "Next wave" **(call)**, so there is time to build on a small screen.
-- Pause and a 1x/2x speed toggle.
+- Waves start when the player presses "Next wave" **(call)**, so there is time to build on a small screen. Once a wave has finished arriving, the next can be called early, as long as the zombies alive plus the new wave stay within the largest horde **(call)**; the earlier wave's bonus is paid at that moment.
+- Pause and a 1x/2x/3x speed toggle **(call: 3x added because waves on long streets take minutes)**.
+- The game opens zoomed so the play area fills the screen, centered on the base **(call)**; the player can pinch out to see all of it.
 
 ### 5.4 End
 
@@ -134,7 +135,7 @@ Win or loss screen with the score and three actions: play this place again, pick
 - **Base:** has health. Each zombie that reaches it does damage. Zero health is a loss. Surviving wave ten is a win.
 - **Money:** a starting amount, plus a reward per zombie killed and a bonus per wave cleared.
 - **Road type sets zombie speed:** faster on main roads than on residential and service streets.
-- **Score:** based on base health left, money left and time, so the same place can be replayed for a better result. The best score per place is kept on the device.
+- **Score:** based on base health left, money left and time, so the same place can be replayed for a better result. The best score per place is kept on the device. Formula **(call)**: a win scores 5000, plus 50 per point of base health, plus 1 per dollar, minus 2 per second of game time (at most 3000); a loss scores 200 per wave cleared, so a loss never beats a win. Time is counted in game time, so the speed button does not change the score.
 
 ### 6.2 Zombies **(decided: hordes of zombies at human size on the map)**
 
@@ -225,7 +226,7 @@ Places differ widely, so difficulty is derived from the level, not fixed:
   Tested on 2026-12-07: a 1536 x 1536 picture of a 600 m area came back in one request (about 550 KB), sharp at street scale, with the header that allows drawing it to a canvas from another site. No key, no account. The imagery is public domain. The service allows up to 4000 x 4000 per request.
 - **No tile stitching is needed**, which removes the caching and stitching questions that other providers' terms raise.
 - **Snapshot size:** the source detail is about 0.6 m per pixel, so about 1000 pixels covers 600 m at full detail. Request between 1536 and 2048 pixels on a side; larger adds download time and no detail.
-- **Picker map:** USGS imagery tiles (`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}`), which stop at zoom 16 (tested: zoom 16 works, zoom 17 does not), stretched for closer zooms. Because these tiles have no labels and go soft up close, the picker has a Satellite / Streets switch **(call)**; Streets uses OpenStreetMap's standard map tiles. The builder must read and follow that tile service's usage policy before using it.
+- **Picker map:** USGS imagery tiles (`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}`), which stop at zoom 16 (tested: zoom 16 works, zoom 17 does not). Closer in, the picker lays 512-pixel squares from the same image service as the play snapshot over the stretched tiles (added 2026-12-07 after the owner found the stretched tiles too blurry); they are clear where there is no coverage and take a few seconds to arrive the first time. The picker has a Satellite / Streets switch **(call)**; Streets uses the USGS topographic tiles (`USGSTopo`), which also stop at zoom 16 and are stretched beyond it.
 - **Credit shown:** "Imagery: USGS, USDA (The National Map)" and "© OpenStreetMap contributors".
 - **Outside the lower 48 states:** the image service has no coverage. Tested on 2026-12-07: London, Paris, Honolulu and Anchorage each returned a normal response containing an all-black picture (the same 4,779 bytes at 512 x 512), not an error. One request also failed once with a 502 and succeeded on retry. Detection rule: after drawing the picture to the canvas, sample a grid of pixels; if all are black or near-black, treat it as no coverage. The game then tells the player "Satellite imagery covers the lower 48 United States only" and plays on the plain-map drawing from 7.5. A failed request is retried once before falling back. Address search is biased to the United States.
 - **Not chosen:** Esri World Imagery works worldwide without a key, but its terms for this use could not be confirmed and it could be cut off. Mapbox and MapTiler need a visible key and their terms on combining tiles into one picture are unclear. Google forbids storing or pre-fetching tiles. Sentinel-2 is too coarse. Esri is the candidate to add later for worldwide play, through the provider interface below, if the owner accepts the uncertainty or sets up an account.
@@ -275,7 +276,7 @@ The look is **not** left to the builder. It is chosen by the owner in stage 2 be
 
 The first version is built in three stages, with the owner's sign-off between them.
 
-1. **Mechanics with placeholder art.** Everything in sections 5 to 10 working on iPhone, iPad and PC, with plain shapes for zombies, defenses, blood and fire. This proves the level generation, the horde, and the performance target before any art is made.
+1. **Mechanics with placeholder art.** Everything in sections 5 to 10 working on iPhone, iPad and PC, with plain shapes for zombies, defenses, blood and fire. This proves the level generation, the horde, and the performance target before any art is made. Built as milestones: A (core engine, done), B (pick a place, done), C (heads-up display, build menu, horde markers, end screen and score), D (balance and pacing: horde toughness, money, how difficulty scales with the place, weapon value, jostling). D was split from C on 2026-12-07 because a scripted player showed the current numbers give no challenge on either sample place and the right values depend on play; D starts by building that scripted player properly.
 2. **Look proposals (decided: mock up proposals so the owner picks the direction).** Two or three art directions, each shown as mock-ups on a real play-area picture at phone size, covering zombies, the three defenses, blood, fire, damaged buildings, the interface, and how the satellite picture is treated (for example darkened or graded). The same round includes a **scale study**: true human size against enlarged sizes, at the zoom levels a phone player would use. This matters because at true size a zombie is smaller than one dot of the screen when the whole play area is in view, and the satellite picture turns soft when zoomed in far enough to see individuals. The owner picks a direction and a scale.
 3. **Art and effects.** The chosen direction applied to the game.
 
