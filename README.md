@@ -4,7 +4,7 @@ A tower defense game played on real satellite maps. Pick any place on the map, a
 
 Runs in the browser on iPhone, iPad and PC.
 
-**Status:** second milestone: pick any place on a map and play it, with placeholder art. Satellite pictures cover the lower 48 United States; elsewhere the game plays on a plain map.
+**Status:** third milestone: a whole game on a phone, from picking a place to a score, with a build menu, horde markers, a pause menu and replay. The art is still placeholder, and balance has not been tuned. Satellite pictures cover the lower 48 United States; elsewhere the game plays on a plain map.
 
 ## Development
 
@@ -35,5 +35,12 @@ The parameters below load a saved sample instead and skip all of those screens (
 | `stress=1` | Stress test: the base takes no damage, every position is armed, and the horde is topped up |
 | `n=500` | Number of zombies in the stress test (default 1000, at most 2048) |
 | `scale=3` | Drawn zombie size multiplier |
+| `fps=1` | Shows the frame-rate readout, on any page |
 
-The readout in the top right shows the average frame rate and that of the slowest 1% of frames over the last five seconds, the live zombie count and the canvas resolution.
+The readout under the top bar (stress test, or `fps=1`) shows the average frame rate and that of the slowest 1% of frames over the last five seconds, the live zombie count and the canvas resolution.
+
+## Home-screen icon
+
+`manifest.webmanifest` and the pictures in `assets/` give the page its name and icon when it is added to a home screen. The icons are placeholders; after changing how they are drawn, make them again with:
+
+    node tools/make-icons.mjs

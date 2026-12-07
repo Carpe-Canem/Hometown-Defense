@@ -10,6 +10,7 @@ const abortError = () => Object.assign(new Error('The load was cancelled.'), { n
 
 export async function loadPlace(place, {
   fetch, storage, config, signal, onProgress = () => {}, loadPicture = browserLoadPicture,
+  setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (id) => clearTimeout(id),
 }) {
   const check = () => {
     if (signal?.aborted) throw abortError();
@@ -32,15 +33,37 @@ export async function loadPlace(place, {
 
   const streets = async () => {
     const kept = cache.get(id);
-    if (Array.isArray(kept?.elements)) return kept;
+    if (kept?.elements?.length) return kept;
     const osm = await fetchStreets(frame, { fetch, config, signal: own.signal });
-    cache.put(id, osm);
+    if (osm.elements.length) cache.put(id, osm); // an empty answer is asked for again next time
     return osm;
   };
 
+  // The picture, given up on after PICTURE_TIMEOUT_MS. The limit stops this request only:
+  // the streets may rightly take longer.
+  let timer = null;
+  const stopTimer = () => {
+    if (timer !== null) clearTimer(timer);
+    timer = null;
+  };
+  const askPicture = () => new Promise((resolve) => {
+    const give = new AbortController();
+    own.signal.addEventListener('abort', () => give.abort(), { once: true });
+    const failed = { image: null, reason: 'PICTURE_FAILED' };
+    const done = (result) => {
+      stopTimer();
+      resolve(result);
+    };
+    timer = setTimer(() => {
+      give.abort();
+      done(failed);
+    }, config.PICTURE_TIMEOUT_MS);
+    loadPicture(url, { signal: give.signal }).then(done, () => done(failed));
+  });
+
   try {
     onProgress('Getting the streets…');
-    const picture = loadPicture(url, { signal: own.signal }).catch(() => ({ image: null, reason: 'PICTURE_FAILED' }));
+    const picture = askPicture();
     const osm = await Promise.race([streets(), cancel]);
     check();
     onProgress('Getting the satellite picture…');
@@ -52,6 +75,7 @@ export async function loadPlace(place, {
     check();
     throw error;
   } finally {
+    stopTimer();
     signal?.removeEventListener('abort', onAbort);
   }
 }

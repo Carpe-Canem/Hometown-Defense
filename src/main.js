@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { startGame } from './game.js';
 import { messageFor } from './messages.js';
-import { encodePlace, decodePlace } from './share.js';
+import { encodePlace, decodePlace, placeKey } from './share.js';
 import { showLoading, loadPlace } from './ui/loading.js';
 import { showPicker } from './ui/picker.js';
 import { showWarning } from './ui/warning.js';
@@ -86,9 +86,20 @@ async function playPlaces() {
   // The game and its readouts are hidden, but keep their size, while a screen is up.
   const menu = (on) => document.body.classList.toggle('menu', on);
   let building = Promise.resolve(); // one game is built at a time on the one canvas
+  let onScreen = null; // the key of the place being shown, loaded or played
+  const showing = (place) => { onScreen = place ? placeKey(place, CONFIG) : null; };
+
+  // A link pasted into the open page: start over, so the picker opens there.
+  // The page's own address updates go through replaceState, which sends no such event.
+  window.addEventListener('hashchange', () => {
+    const place = decodePlace(location.hash, CONFIG);
+    if (place && placeKey(place, CONFIG) !== onScreen) location.reload();
+  });
 
   function pick(options = {}) {
     menu(true);
+    showing(options.initialPlace);
+    if (!options.initialPlace) setHash(''); // no place to show: no old one left in the address
     const picker = showPicker(root, { storage, config: CONFIG, ...options });
     picker.result.then((picked) => {
       picker.destroy();
@@ -98,6 +109,7 @@ async function playPlaces() {
   }
 
   function load(place) {
+    showing(place);
     const abort = new AbortController();
     const { signal } = abort;
     const panel = showLoading(root, {
@@ -112,7 +124,6 @@ async function playPlaces() {
 
     const newPlace = () => {
       game.destroy();
-      setHash('');
       pick();
     };
 

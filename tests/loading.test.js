@@ -110,3 +110,56 @@ test('a cancelled load rejects with AbortError', async () => {
     loadPicture: async () => { late.abort(); return { image: {}, reason: null }; },
   }), (e) => e.name === 'AbortError');
 });
+
+test('a picture that never arrives is given up on', async () => {
+  const config = { ...CONFIG, PICTURE_TIMEOUT_MS: 20 };
+  let pictureSignal;
+  const r = await loadPlace(place, {
+    fetch: okFetch(), storage: mem(), config,
+    loadPicture: (url, { signal }) => { pictureSignal = signal; return new Promise(() => {}); },
+  });
+  assert.equal(r.picture, null);
+  assert.equal(r.notice, messageFor('PICTURE_FAILED'));
+  assert.equal(pictureSignal.aborted, true);
+});
+
+test('the picture limit does not stop slow streets', async () => {
+  const config = { ...CONFIG, PICTURE_TIMEOUT_MS: 20 };
+  const slow = async () => {
+    await new Promise((resolve) => { setTimeout(resolve, 60); });
+    return { status: 200, text: async () => JSON.stringify(portland.osm) };
+  };
+  const r = await loadPlace(place, { fetch: slow, storage: mem(), config, loadPicture: () => new Promise(() => {}) });
+  assert.ok(r.osm.elements.length > 0);
+  assert.equal(r.picture, null);
+  assert.equal(r.notice, messageFor('PICTURE_FAILED'));
+});
+
+test('an empty answer is not kept on the device', async () => {
+  const storage = mem();
+  const empty = () => { const fn = async () => { fn.count++; return { status: 200, text: async () => '{"elements":[]}' }; }; fn.count = 0; return fn; };
+  const fetch = empty();
+  await load(place, { fetch, storage });
+  await load(place, { fetch, storage });
+  assert.equal(fetch.count, 2);
+});
+
+test('the picture limit leaves no timer behind, however the load ends', async () => {
+  const pending = new Set();
+  const timers = {
+    setTimer: (fn, ms) => { const id = { fn, ms }; pending.add(id); return id; },
+    clearTimer: (id) => pending.delete(id),
+  };
+  await load(place, { fetch: okFetch(), ...timers });
+  assert.equal(pending.size, 0);
+  await assert.rejects(load({ lat: 40, lon: -100 }, {
+    fetch: async () => { throw new Error('net'); }, loadPicture: () => new Promise(() => {}), ...timers,
+  }));
+  assert.equal(pending.size, 0);
+  const cancelled = new AbortController();
+  await assert.rejects(load({ lat: 41, lon: -100 }, {
+    fetch: okFetch(), signal: cancelled.signal,
+    loadPicture: () => { setImmediate(() => cancelled.abort()); return new Promise(() => {}); }, ...timers,
+  }));
+  assert.equal(pending.size, 0);
+});
