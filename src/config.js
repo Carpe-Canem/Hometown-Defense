@@ -96,12 +96,14 @@ export const CONFIG = {
 
   // Map services, the device cache and the place picker.
   OVERPASS_ENDPOINTS: [
-    'https://overpass.private.coffee/api/interpreter',
+    // Order set on 2026-12-07 by which servers answered that day: the first
+    // took 7 to 11 s, the second was at capacity, the last two returned errors.
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
     'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
   ],
-  OVERPASS_TIMEOUT_MS: 12000, // per server
+  OVERPASS_TIMEOUT_MS: 20000, // per server
   NOMINATIM_URL: 'https://nominatim.openstreetmap.org/search',
   NOMINATIM_MIN_INTERVAL_MS: 1000,
   CACHE_MAX_PLACES: 4,
@@ -114,7 +116,7 @@ export const CONFIG = {
   PICKER: {
     startCenter: [39.5, -98.35],
     startZoom: 4,
-    placeZoom: 17,
+    placeZoom: 16, // the 600 m outline fits a portrait phone at this zoom
     maxZoom: 19,
     tileMaxNativeZoom: 16,
     satellite: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',
