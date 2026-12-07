@@ -130,10 +130,12 @@ export async function startGame({
   const resume = () => {
     pauseMenu?.destroy();
     pauseMenu = null;
+    $('hud').inert = false;
   };
   const pause = () => {
     if (pauseMenu || endScreen) return;
     select(null);
+    $('hud').inert = true; // the bars behind the menu take no key or tap
     pauseMenu = showPauseMenu($('ui'), {
       inGame: !sim.state.result,
       link,
