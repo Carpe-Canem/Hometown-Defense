@@ -95,15 +95,17 @@ export const CONFIG = {
   BLOOD_TEXTURE_PX: 2048,
 
   // Map services, the device cache and the place picker.
+  // Tried in this order. On 2026-12-07 the first was at capacity and the other
+  // two returned error pages, so the OpenStreetMap API below did the work.
   OVERPASS_ENDPOINTS: [
-    // Order set on 2026-12-07 by which servers answered that day: the first
-    // took 7 to 11 s, the second was at capacity, the last two returned errors.
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
     'https://overpass-api.de/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter',
   ],
-  OVERPASS_TIMEOUT_MS: 20000, // per server
+  OVERPASS_TIMEOUT_MS: 12000, // per server
+  // Asked only when no Overpass server answers. Empty turns it off.
+  OSM_API_URL: 'https://api.openstreetmap.org/api/0.6/map.json',
+  OSM_API_PAD_M: 100, // asks this far past the play area, to catch streets that cross it
   NOMINATIM_URL: 'https://nominatim.openstreetmap.org/search',
   NOMINATIM_MIN_INTERVAL_MS: 1000,
   CACHE_MAX_PLACES: 4,
