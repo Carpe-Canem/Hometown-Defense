@@ -42,9 +42,9 @@ export const CONFIG = {
   BUILDING_DAMAGE_RANGE: 40,
 
   ZOMBIE: {
-    walker: { hp: 40, speed: 1.8, baseDamage: 1, reward: 2, exposure: 1 },
-    runner: { hp: 25, speed: 4.5, baseDamage: 1, reward: 3, exposure: 1 },
-    brute: { hp: 600, speed: 1.2, baseDamage: 10, reward: 25, exposure: 5 },
+    walker: { hp: 40, speed: 5, baseDamage: 1, reward: 2, exposure: 1 },
+    runner: { hp: 25, speed: 10, baseDamage: 1, reward: 3, exposure: 1 },
+    brute: { hp: 600, speed: 3.5, baseDamage: 10, reward: 25, exposure: 5 },
   },
   ZOMBIE_SPEED_JITTER: 0.15, // each zombie's speed is the type's times 1 +/- this
   ZOMBIE_RADIUS: 0.25, // metres, true human size

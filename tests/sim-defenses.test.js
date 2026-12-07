@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSim } from '../src/sim/sim.js';
+import { createSim, upgradeCost, sellValue } from '../src/sim/sim.js';
 import { CONFIG } from '../src/config.js';
 import { level, straightLane } from './helpers/level.js';
 
@@ -150,4 +150,24 @@ test('1,000 zombies and 40 defenses step well within a frame', () => {
   }
   assert.equal(sim.state.step, 600);
   assert.ok(spent / 600 < 2, `average step ${(spent / 600).toFixed(3)} ms`);
+});
+
+test('upgrade cost and sell value', () => {
+  assert.equal(upgradeCost({ type: 'mg', level: 1 }, CONFIG), 250);
+  assert.equal(upgradeCost({ type: 'mg', level: 2 }, CONFIG), 500);
+  assert.equal(upgradeCost({ type: 'mg', level: 3 }, CONFIG), null);
+  assert.equal(sellValue({ spent: 400 }, CONFIG), 240);
+});
+
+test('a rifle kill is counted; a zombie reaching the base is not', () => {
+  const sim = createSim(L, CONFIG);
+  sim.build(0, 'rifle');
+  sim.spawn('walker', 0, 190);
+  steps(sim, 2);
+  assert.equal(sim.state.kills, 1);
+  sim.spawn('walker', 0, 299.99);
+  steps(sim, 2);
+  assert.equal(sim.state.aliveCount, 0);
+  assert.equal(sim.state.baseHealth, 99);
+  assert.equal(sim.state.kills, 1);
 });

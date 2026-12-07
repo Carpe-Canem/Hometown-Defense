@@ -16,7 +16,7 @@ test('movement and sideways spread', () => {
   const i = sim.spawn('walker', 0);
   steps(sim, 60);
   near(sim.state.z.s[i], sim.state.z.speed[i], 1e-3);
-  assert.ok(sim.state.z.speed[i] >= 1.8 * 0.85 - 1e-6 && sim.state.z.speed[i] <= 1.8 * 1.15 + 1e-6);
+  assert.ok(sim.state.z.speed[i] >= 5 * 0.85 - 1e-6 && sim.state.z.speed[i] <= 5 * 1.15 + 1e-6);
   assert.ok(Math.abs(sim.state.z.y[i]) <= 3.5 + 1e-6);
 });
 
@@ -168,4 +168,70 @@ test('rng is seeded', () => {
     const n = r.int(5);
     assert.ok(Number.isInteger(n) && n >= 0 && n < 5);
   }
+});
+
+test('the next wave can be called once the current one has arrived', () => {
+  const sim = createSim(L, CONFIG);
+  assert.equal(sim.canStartNextWave(), true);
+  sim.startNextWave();
+  steps(sim, 60); // still arriving
+  assert.equal(sim.canStartNextWave(), false);
+  assert.equal(sim.startNextWave(), false);
+  steps(sim, 120); // all 7 have arrived, none has reached the base
+  assert.equal(sim.state.aliveCount, 7);
+  assert.equal(sim.canStartNextWave(), true);
+  sim.drainEvents();
+  assert.equal(sim.startNextWave(), true);
+  assert.equal(sim.state.wave, 2);
+  assert.equal(sim.state.wavesCleared, 1);
+  assert.equal(sim.state.money, 300 + CONFIG.WAVE_BONUS);
+  assert.deepEqual(sim.drainEvents().filter((e) => e.kind === 'waveCleared'), [{ kind: 'waveCleared', wave: 1, early: true }]);
+});
+
+// Review Focus 3
+test('an early wave is refused when it would pass the horde limit', () => {
+  const config = { ...CONFIG, MAX_ZOMBIES: 13 }; // 7 alive + 7 more = 14
+  const sim = createSim(L, config);
+  sim.startNextWave();
+  steps(sim, 180);
+  assert.equal(sim.canStartNextWave(), false);
+  assert.equal(sim.startNextWave(), false);
+  assert.equal(sim.state.wave, 1);
+  const exact = createSim(L, { ...CONFIG, MAX_ZOMBIES: 14 }); // exactly at the limit is allowed
+  exact.startNextWave();
+  steps(exact, 180);
+  assert.equal(exact.startNextWave(), true);
+});
+
+// two waves of one walker each
+const oneWalker = () => level({ waves: [0, 1].map(() => ({ groups: [{ laneId: 0, type: 'walker', count: 1, startAt: 0, every: 1 }] })) });
+
+test('waves cleared and kills are counted; an ordinary clear is not early', () => {
+  const sim = createSim({ ...oneWalker(), lanes: [straightLane(1, 'residential')] }, CONFIG);
+  assert.equal(sim.state.wavesCleared, 0);
+  assert.equal(sim.state.kills, 0);
+  const cleared = () => sim.drainEvents().filter((e) => e.kind === 'waveCleared');
+  sim.startNextWave();
+  steps(sim, 60);
+  assert.equal(sim.state.wavesCleared, 1);
+  assert.deepEqual(cleared(), [{ kind: 'waveCleared', wave: 1, early: false }]);
+  sim.startNextWave();
+  steps(sim, 60);
+  assert.equal(sim.state.result, 'won');
+  assert.equal(sim.state.wavesCleared, 2);
+  assert.equal(sim.state.kills, 0); // both walkers reached the base
+  assert.equal(sim.canStartNextWave(), false);
+});
+
+test('calling the last wave early still needs every zombie dead to win', () => {
+  const two = level({ waves: level({}).waves.slice(0, 2) });
+  const sim = createSim(two, CONFIG);
+  sim.startNextWave();
+  steps(sim, 180);
+  assert.equal(sim.startNextWave(), true);
+  steps(sim, 180);
+  assert.equal(sim.state.result, null);
+  assert.equal(sim.state.wavesCleared, 1);
+  assert.equal(sim.state.aliveCount, 14);
+  assert.equal(sim.canStartNextWave(), false); // no wave remains
 });

@@ -4,6 +4,15 @@ import { makeGrid } from './grid.js';
 
 export const ZOMBIE_TYPES = ['walker', 'runner', 'brute']; // z.type holds the index
 
+// What the next level of a defense costs, or null at the top level.
+export function upgradeCost(defense, config) {
+  return defense.level >= config.LEVEL_MULT.length ? null : config.DEFENSE[defense.type].cost * defense.level;
+}
+
+export function sellValue(defense, config) {
+  return Math.round(config.SELL_REFUND * defense.spent);
+}
+
 // A lane as flat arrays so zombies can be moved without allocating.
 function compileLane(lane, buildings, config) {
   const n = lane.kinds.length;
@@ -68,6 +77,8 @@ export function createSim(level, config) {
     baseHealth: level.baseHealth,
     wave: 0,
     waveActive: false,
+    wavesCleared: 0,
+    kills: 0,
     result: null,
     z,
     aliveCount: 0,
@@ -178,6 +189,7 @@ export function createSim(level, config) {
     if (z.hp[i] > 0) return;
     const type = ZOMBIE_TYPES[z.type[i]];
     state.money += config.ZOMBIE[type].reward;
+    state.kills++;
     events.push({ kind: 'kill', x: z.x[i], y: z.y[i], type });
     remove(i);
   }
@@ -249,14 +261,27 @@ export function createSim(level, config) {
 
   const defenseAt = (positionId) => state.defenses.find((d) => d.positionId === positionId);
 
-  function checkWaveCleared() {
-    if (!state.waveActive || state.aliveCount > 0) return;
-    const { groups } = level.waves[state.wave - 1];
-    if (groups.some((group, g) => spawned[g] < group.count)) return;
+  const arrived = () => level.waves[state.wave - 1].groups.every((group, g) => spawned[g] >= group.count);
+
+  // Pays the active wave's bonus and counts it. `early`: the next wave was called before this one died.
+  function clearWave(early) {
     state.waveActive = false;
     state.money += config.WAVE_BONUS;
-    events.push({ kind: 'waveCleared', wave: state.wave });
+    state.wavesCleared++;
+    events.push({ kind: 'waveCleared', wave: state.wave, early });
+  }
+
+  function checkWaveCleared() {
+    if (!state.waveActive || state.aliveCount > 0 || !arrived()) return;
+    clearWave(false);
     if (state.wave === level.waves.length) state.result = 'won';
+  }
+
+  function canStartNextWave() {
+    if (state.result || state.wave >= level.waves.length) return false;
+    if (!state.waveActive) return true;
+    const next = level.waves[state.wave].groups.reduce((sum, group) => sum + group.count, 0);
+    return arrived() && state.aliveCount + next <= config.MAX_ZOMBIES;
   }
 
   return {
@@ -284,9 +309,9 @@ export function createSim(level, config) {
     },
     upgrade(positionId) {
       const defense = defenseAt(positionId);
-      if (state.result || !defense || defense.level >= config.LEVEL_MULT.length) return false;
-      const cost = config.DEFENSE[defense.type].cost * defense.level;
-      if (state.money < cost) return false;
+      if (state.result || !defense) return false;
+      const cost = upgradeCost(defense, config);
+      if (cost === null || state.money < cost) return false;
       state.money -= cost;
       defense.spent += cost;
       defense.level++;
@@ -295,12 +320,14 @@ export function createSim(level, config) {
     sell(positionId) {
       const defense = defenseAt(positionId);
       if (state.result || !defense) return false;
-      state.money += Math.round(config.SELL_REFUND * defense.spent);
+      state.money += sellValue(defense, config);
       state.defenses.splice(state.defenses.indexOf(defense), 1);
       return true;
     },
+    canStartNextWave,
     startNextWave() {
-      if (state.result || state.waveActive || state.wave >= level.waves.length) return false;
+      if (!canStartNextWave()) return false;
+      if (state.waveActive) clearWave(true);
       state.wave++;
       state.waveActive = true;
       waveStep = 0;
