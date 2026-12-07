@@ -3,24 +3,18 @@ import {
   Application, Container, Graphics, Particle, ParticleContainer, RenderTexture, Sprite, Texture,
 } from '../../vendor/pixi.min.mjs';
 import { CONFIG } from '../config.js';
+import { loadImageWithin } from './image.js';
 import { ZOMBIE_TYPES } from '../sim/sim.js';
 
 const STYLE = CONFIG.RENDER;
 
 let kept = null; // the last picture that loaded, so playing a place again asks no map service for it
 
-function loadImage(url) {
-  if (kept?.url === url) return Promise.resolve(kept.image);
-  return new Promise((resolve) => {
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.onload = () => {
-      kept = { url, image };
-      resolve(image);
-    };
-    image.onerror = () => resolve(null);
-    image.src = url;
-  });
+async function loadImage(url, ms) {
+  if (kept?.url === url) return kept.image;
+  const image = await loadImageWithin(url, ms);
+  if (image) kept = { url, image };
+  return image;
 }
 
 function discTexture(px) {
@@ -106,7 +100,7 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
   const world = new Container(); // everything inside is in world metres
   app.stage.addChild(world);
 
-  const picture = pictureUrl ? await loadImage(pictureUrl) : null;
+  const picture = pictureUrl ? await loadImage(pictureUrl, config.PICTURE_TIMEOUT_MS) : null;
   const pictureTexture = picture ? Texture.from(picture) : null;
   if (pictureTexture) {
     const sprite = new Sprite(pictureTexture);
