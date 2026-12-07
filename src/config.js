@@ -94,6 +94,33 @@ export const CONFIG = {
   MAX_PIXEL_RATIO: 2,
   BLOOD_TEXTURE_PX: 2048,
 
+  // Map services, the device cache and the place picker.
+  OVERPASS_ENDPOINTS: [
+    'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+  ],
+  OVERPASS_TIMEOUT_MS: 12000, // per server
+  NOMINATIM_URL: 'https://nominatim.openstreetmap.org/search',
+  NOMINATIM_MIN_INTERVAL_MS: 1000,
+  CACHE_MAX_PLACES: 4,
+  CACHE_MAX_SEARCHES: 20,
+  PICTURE_PX: 1536,
+  BLANK_MAX: 8, // every sampled color channel at or below this means no coverage
+  SHARE_DECIMALS: 5,
+  LOCATION_TIMEOUT_MS: 10000,
+  PICKER: {
+    startCenter: [39.5, -98.35],
+    startZoom: 4,
+    placeZoom: 17,
+    maxZoom: 19,
+    tileMaxNativeZoom: 16,
+    satellite: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',
+    streets: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
+  },
+  STORAGE_KEYS: { adult: 'hd.adult', lastView: 'hd.lastView', places: 'hd.places', searches: 'hd.searches' },
+
   // Placeholder drawing only. Sizes are metres unless named otherwise.
   RENDER: {
     background: 0x111111,
