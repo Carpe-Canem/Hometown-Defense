@@ -1,7 +1,6 @@
 // A count beside each horde, or an arrow on the screen's edge toward one that is off it.
+import { CONFIG } from '../config.js';
 import { edgeMark } from '../play/hordes.js';
-
-const BESIDE_PX = 18; // how far a count sits from its horde, up and to the right
 
 export function createHordeMarks(root) {
   const layer = document.createElement('div');
@@ -37,8 +36,8 @@ export function createHordeMarks(root) {
         if (!at.off && !showOnScreen) continue;
         const mark = marks[used] ?? (marks[used] = make());
         used++;
-        const x = at.off ? at.x : Math.min(box.right, sx + BESIDE_PX);
-        const y = at.off ? at.y : Math.max(box.top, sy - BESIDE_PX);
+        const x = at.off ? at.x : Math.min(box.right, sx + CONFIG.MARK_BESIDE_PX);
+        const y = at.off ? at.y : Math.max(box.top, sy - CONFIG.MARK_BESIDE_PX);
         put(mark, 'shown', true, () => { mark.element.style.display = ''; });
         put(mark, 'at', `translate(${Math.round(x)}px, ${Math.round(y)}px)`, (v) => { mark.element.style.transform = v; });
         put(mark, 'off', at.off, (v) => { mark.arrow.style.display = v ? '' : 'none'; });

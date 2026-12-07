@@ -86,6 +86,7 @@ export const CONFIG = {
   HORDE_EVERY_MS: 250, // how often hordes are worked out
   HORDE_MARK_BELOW_PX: 3, // on-screen counts show while a walker is drawn smaller than this radius
   MARK_INSET_PX: 28, // how far inside the free part of the screen the edge arrows sit
+  MARK_BESIDE_PX: 18, // how far a count sits from its horde, up and to the right
   TOAST_MS: 2500,
   NOTICE_MS: 6000, // the message about the place when a game starts
 
