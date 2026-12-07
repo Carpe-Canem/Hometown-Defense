@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-07-hometown-defense-design.md`, sections 5.3, 5.4, 6.1, 8 and 10. Read it first. Earlier plans are beside this one; their Global Constraints still apply except where this plan lifts them.
 
-**Not in this milestone (Milestone D, balance and pacing):** how tough hordes are, money and rewards, how difficulty scales with the place, weapon value, and zombies jostling. Measured on 2026-12-07 with a scripted player: on both sample places a player who simply builds never loses any base health, and both places get the identical wave plan and $600. Do not tune any of that here. The only rule numbers this plan changes are the three zombie speeds below.
+**Not in this milestone (Milestone D, balance and pacing):** how tough hordes are, money and rewards, how difficulty scales with the place, weapon value, zombies jostling, and fallback positions that start far from the base. Measured on 2026-12-07 with a scripted player: on both sample places a player who simply builds never loses any base health, and both places get the identical wave plan and $600. Do not tune any of that here. The only rule numbers this plan changes are the three zombie speeds below.
 
 ## Global Constraints
 
@@ -20,6 +20,7 @@
 - `?fixture=...` and `?stress=1` (with `n` and `scale`) keep working and skip the warning, picker and loading screens. The stress page keeps its frame-rate readout, shows no end screen, and must still hold its frame rate with the new heads-up display and horde markers running. The owner uses it on a phone.
 - Every control is at least 44 px in both directions. Nothing sits under the notch or the home indicator (`env(safe-area-inset-*)`). Portrait and landscape both work at 390 x 844 and 844 x 390.
 - A tap or drag that starts on a panel or button never reaches the map under it.
+- While the warning, picker or loading screen is up, the bars, marks, menus and end screen are not visible or reachable (today the `.menu` rule in `styles.css` hides the old elements by name).
 - Placeholder look only: plain panels in the existing style. No art direction, no images except the home-screen icon in Task 8.
 - For PixiJS, the clipboard and home-screen behaviour, this plan states the behaviour required and the check. Read the vendored library or the platform documentation for the calls; do not write them from memory.
 - Use the map services lightly while developing: use the saved samples (`?fixture=`) for everything except the checks in Task 9 that name a live place.
@@ -30,8 +31,8 @@
 
 | Where | Change |
 |---|---|
-| `CONFIG.ZOMBIE` speeds | walker 1.8 to **5**, runner 4.5 to **10**, brute 1.2 to **3.5** (a wave took 4 to 10 minutes; with these it takes about 2 to 4) |
-| `CONFIG.ZOMBIE` | each type gains `radius` in metres: walker 0.25, runner 0.25, brute 0.45. `CONFIG.ZOMBIE_RADIUS` is removed |
+| `CONFIG.ZOMBIE` speeds | walker 1.8 to **5**, runner 4.5 to **10**, brute 1.2 to **3.5** (Task 1). Measured with a scripted player: a wave took 4 to 10 minutes; with these it takes about 2 on the Portland sample and 3 to 4 on the Plano one |
+| `CONFIG.ZOMBIE` | each type gains `radius` in metres: walker 0.25, runner 0.25, brute 0.45. `CONFIG.ZOMBIE_RADIUS` is removed. Both in Task 3, together with the renderer change that reads them |
 | `tests/sim-core.test.js` line 19 | the two `1.8` become `5`. No other existing assertion changes in Task 1 |
 | `src/sim/sim.js` | new `canStartNextWave()`, `state.wavesCleared`, `state.kills`, exports `upgradeCost` and `sellValue`; `startNextWave()` may now succeed during a wave (Task 1) |
 | `src/render/renderer.js` | `draw(sim, camera, events, mark)` no longer drains events; new `hasPicture` (Task 3) |
@@ -89,7 +90,7 @@
 ### Task 1: Simulation: faster zombies, early waves, counters
 
 **Files:**
-- Modify: `src/config.js`, `src/sim/sim.js`, `tests/sim-core.test.js` (line 19 only, plus new tests), `tests/sim-defenses.test.js` (new tests only)
+- Modify: `src/config.js` (the three speeds only), `src/sim/sim.js`, `tests/sim-core.test.js` (line 19 only, plus new tests), `tests/sim-defenses.test.js` (new tests only)
 
 **Interfaces:**
 - Produces:
@@ -111,9 +112,9 @@
 // tests/sim-core.test.js — change line 19 only:
 assert.ok(sim.state.z.speed[i] >= 5 * 0.85 - 1e-6 && sim.state.z.speed[i] <= 5 * 1.15 + 1e-6);
 
-// new, using the helper level (wave: 5 walkers every 0.5 s from 0, 2 runners every 1 s from 1 s)
+// new, using the file's `L` (300 m lane; each wave: 5 walkers every 0.5 s from 0, 2 runners every 1 s from 1 s)
 test('the next wave can be called once the current one has arrived', () => {
-  const sim = createSim(level({ lanes: [straightLane(3000, 'residential')] }), CONFIG);
+  const sim = createSim(L, CONFIG);
   assert.equal(sim.canStartNextWave(), true);
   sim.startNextWave();
   steps(sim, 60);                                  // still arriving
@@ -133,7 +134,7 @@ test('the next wave can be called once the current one has arrived', () => {
 // Review Focus 3
 test('an early wave is refused when it would pass the horde limit', () => {
   const config = { ...CONFIG, MAX_ZOMBIES: 13 };  // 7 alive + 7 more = 14
-  const sim = createSim(level({ lanes: [straightLane(3000, 'residential')] }), config);
+  const sim = createSim(L, config);
   sim.startNextWave();
   steps(sim, 180);
   assert.equal(sim.canStartNextWave(), false);
@@ -148,7 +149,7 @@ test('waves cleared and kills are counted; an ordinary clear is not early', () =
 });
 
 test('calling the last wave early still needs every zombie dead to win', () => {
-  // two waves on a 3000 m lane; start 1, step 180, start 2, step 180: result is null, wavesCleared is 1
+  // a level with two of those waves on the 300 m lane; start 1, step 180, start 2, step 180: result is null, wavesCleared is 1, 14 alive
 });
 
 // tests/sim-defenses.test.js
@@ -248,7 +249,7 @@ assert.equal(await copyText('x', {}), false);
 ### Task 3: Renderer and camera
 
 **Files:**
-- Modify: `src/render/renderer.js`, `src/render/camera.js`, `tests/camera.test.js` (new tests only), `src/game.js` (only the lines that call the changed functions, so the page still runs)
+- Modify: `src/render/renderer.js`, `src/render/camera.js`, `src/config.js` (the per-type `radius`, removing `ZOMBIE_RADIUS`, and the two `RENDER` values), `tests/camera.test.js` (new tests only), `src/game.js` (only the lines that call the changed functions, so the page still runs)
 
 **Interfaces:**
 - Produces:
@@ -321,7 +322,8 @@ test('cover fills the view and centers on a point', () => {
 - The speed button shows the current speed and steps through `SPEEDS` in order, back to the first.
 - `[II]` calls `onPause`. Until Task 7 it simply toggles pause and shows `[>]` while paused.
 - `update` touches the page only for values that changed since the last call.
-- Toasts: one at a time, the newest replaces the one showing. `src/game.js` shows `Wave N cleared  +$100` on each `waveCleared` event, and the `notice` passed to `startGame` (the coverage or picture message) for `NOTICE_MS` when the game starts.
+- Toasts: one at a time, the newest replaces the one showing. On each `waveCleared` event `src/game.js` shows `Wave N cleared  +$100`, or `Wave N bonus  +$100` when `early` is true (the amount is `WAVE_BONUS`). When the game starts it shows the `notice` passed to `startGame` (the coverage or picture message) for `NOTICE_MS`; if a picture was given but `renderer.hasPicture` is false, it shows the `PICTURE_FAILED` message instead.
+- On the stress page the money readout shows `stress test`, as the status line does now.
 - The game opens with `camera.cover(level.base.x, level.base.y)`, not the whole-area fit **(call)**: on a portrait phone the fit left the map as a small square.
 - The frame-rate readout shows only on the stress page or when the address has `fps=1`.
 - The credit line reads `© OpenStreetMap contributors` alone when `renderer.hasPicture` is false, and sits above the bottom bar.
@@ -414,7 +416,7 @@ test('cover fills the view and centers on a point', () => {
 **Required behaviour:**
 - **A pasted link:** when the part of the address after `#` changes to a valid place different from the one on screen, the page reloads, so the picker opens there. The game's own address updates must not trigger it.
 - **Stale link:** whenever the picker opens without a place to show, the address has no `#p=`.
-- **Picture time limit:** a picture that has not loaded after `PICTURE_TIMEOUT_MS` is treated as failed: play starts on the plain map with the `PICTURE_FAILED` message.
+- **Picture time limit:** a picture that has not loaded after `PICTURE_TIMEOUT_MS` is treated as failed: play starts on the plain map with the `PICTURE_FAILED` message. The limit stops the picture request only. It must never stop or fail the street request, which can legitimately take longer (several map-data servers are tried in turn).
 - **Empty answers:** map data with no elements is not kept on the device.
 - **Home screen:** the page has a web app manifest (name `Hometown Defense`, short name `Hometown`, standalone display, colors `#111111`) and an Apple touch icon, so "Add to Home Screen" on an iPhone gives a named icon that opens full screen. The icon is a placeholder: the green base diamond on the dark background, drawn by `tools/make-icons.mjs` using only Node's built-in modules. Run it once and commit the three pictures.
 - **README:** status line, the new address option `fps=1`, and how to make the icons.
@@ -433,6 +435,18 @@ test('a picture that never arrives is given up on', async () => {
   assert.equal(r.picture, null);
   assert.equal(r.notice, messageFor('PICTURE_FAILED'));
   assert.equal(pictureSignal.aborted, true);
+});
+
+test('the picture limit does not stop slow streets', async () => {
+  const config = { ...CONFIG, PICTURE_TIMEOUT_MS: 20 };
+  const slow = async () => {
+    await new Promise((resolve) => { setTimeout(resolve, 60); });
+    return { status: 200, text: async () => JSON.stringify(portland.osm) };
+  };
+  const r = await loadPlace(place, { fetch: slow, storage: mem(), config, loadPicture: () => new Promise(() => {}) });
+  assert.ok(r.osm.elements.length > 0);
+  assert.equal(r.picture, null);
+  assert.equal(r.notice, messageFor('PICTURE_FAILED'));
 });
 
 test('an empty answer is not kept on the device', async () => {
@@ -455,9 +469,10 @@ test('an empty answer is not kept on the device', async () => {
 - [ ] **Step 1: Run `node --test tests/`.** Report the totals.
 - [ ] **Step 2: Live flow, once, at 390 x 844:** warning (fresh profile), search `97204`, tap, Start, play wave 1 with two defenses, pause, copy the link, open it in a new tab: the picker shows the same place. `New place`, `Stay`, `Leave`.
 - [ ] **Step 3: A place outside the lower 48 by link** (`#p=21.30690,-157.85830`): plain map, the coverage toast, the short credit line.
-- [ ] **Step 4: Sample pages:** `?fixture=suburb-plano` plays to an end screen with no `New place` and no `Copy link`; `?stress=1&n=1000` shows the readout, the marks and no end screen.
-- [ ] **Step 5: Landscape 844 x 390:** build menu, pause menu and end screen all fit. Rotate with each open (Review Focus 7).
-- [ ] **Step 6: Clipboard refused** (block clipboard permission for the page, or call the fallback path): the field appears with the link selected.
-- [ ] **Step 7: No console errors in any step.** Write the report: test totals, each check and what was seen, frame-rate numbers from Task 6, every deviation from this plan, every decision this plan left open, and what could not be verified (iPhone and iPad, real touch, "Add to Home Screen").
+- [ ] **Step 4: Screens over the game:** with the picker open after `New place`, and with the loading panel up, no bar, mark or menu of the game shows through or can be pressed.
+- [ ] **Step 5: Sample pages:** `?fixture=suburb-plano` plays to an end screen with no `New place` and no `Copy link`; `?stress=1&n=1000` shows the readout, the marks and no end screen.
+- [ ] **Step 6: Landscape 844 x 390:** build menu, pause menu and end screen all fit. Rotate with each open (Review Focus 7).
+- [ ] **Step 7: Clipboard refused** (block clipboard permission for the page, or call the fallback path): the field appears with the link selected.
+- [ ] **Step 8: No console errors in any step.** Write the report: test totals, each check and what was seen, frame-rate numbers from Task 6, every deviation from this plan, every decision this plan left open, and what could not be verified (iPhone and iPad, real touch, "Add to Home Screen").
 
 After Task 9 the master session reviews the branch and merges to `main`. The owner then checks on an iPhone: a full game, the build menu under a thumb, the 3x speed and `?stress=1` with the marks running, and "Add to Home Screen".
