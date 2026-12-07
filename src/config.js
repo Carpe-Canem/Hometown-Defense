@@ -120,6 +120,8 @@ export const CONFIG = {
     satellite: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',
     streets: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
   },
+  PICKER_MARK: { color: '#35e06a', radius: 8, weight: 2 }, // base dot and play-area outline
+  SEARCH_TIMEOUT_MS: 10000,
   STORAGE_KEYS: { adult: 'hd.adult', lastView: 'hd.lastView', places: 'hd.places', searches: 'hd.searches' },
 
   // Placeholder drawing only. Sizes are metres unless named otherwise.
