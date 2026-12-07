@@ -8,6 +8,8 @@ import { createSim } from './sim/sim.js';
 import { makeRng } from './sim/rng.js';
 import { makeCamera, makeStepper, makeFrameMeter } from './render/camera.js';
 import { createRenderer } from './render/renderer.js';
+import { messageFor } from './messages.js';
+import { createHud } from './ui/hud.js';
 
 const CYCLE = [null, 'rifle', 'mg', 'molotov'];
 const NAMES = { rifle: 'Rifle', mg: 'Machine gun', molotov: 'Molotov' };
@@ -107,20 +109,25 @@ export async function startGame({ osm, center, picture, config, stress = null, n
   const refill = stressed ? stressTest(sim, level, config, stress.count) : () => {};
   refill();
   const camera = makeCamera(host.clientWidth, host.clientHeight, level.size);
+  camera.cover(level.base.x, level.base.y);
   const stepper = makeStepper(config);
   const controls = new AbortController(); // aborting it removes every listener added here
   const { signal } = controls;
-  let speed = 1;
+  let speed = config.SPEEDS[0];
   let paused = false;
-  let message = '';
+  const hud = createHud($('hud'), {
+    onNextWave: () => sim.startNextWave(),
+    onSpeed: () => { speed = config.SPEEDS[(config.SPEEDS.indexOf(speed) + 1) % config.SPEEDS.length]; },
+    onPause: () => { paused = !paused; },
+  });
 
   const cycleDefense = (position) => {
     const defense = sim.state.defenses.find((d) => d.positionId === position.id);
     const next = CYCLE[(CYCLE.indexOf(defense?.type ?? null) + 1) % CYCLE.length];
     if (defense && !sim.sell(position.id)) return;
-    if (!next) message = 'Sold';
-    else if (sim.build(position.id, next)) message = `Built: ${NAMES[next]}`;
-    else message = `Cannot build ${NAMES[next]} ($${config.DEFENSE[next].cost})`;
+    if (!next) hud.toast('Sold');
+    else if (sim.build(position.id, next)) hud.toast(`Built: ${NAMES[next]}`);
+    else hud.toast(`Cannot build ${NAMES[next]} ($${config.DEFENSE[next].cost})`);
   };
 
   listen(canvas, camera, (point) => {
@@ -137,35 +144,35 @@ export async function startGame({ osm, center, picture, config, stress = null, n
     if (best) cycleDefense(best);
   }, signal);
 
-  $('speed').textContent = '1x';
-  $('pause').textContent = 'Pause';
-  $('wave').addEventListener('click', () => { message = sim.startNextWave() ? '' : 'Not now'; }, { signal });
-  $('speed').addEventListener('click', () => {
-    speed = speed === 1 ? 2 : 1;
-    $('speed').textContent = `${speed}x`;
-  }, { signal });
-  $('pause').addEventListener('click', () => {
-    paused = !paused;
-    $('pause').textContent = paused ? 'Resume' : 'Pause';
-  }, { signal });
-  $('newplace').hidden = !onNewPlace;
-  if (onNewPlace) $('newplace').addEventListener('click', () => onNewPlace(), { signal });
-
   const observer = new ResizeObserver(() => {
     renderer.resize();
     camera.resize(host.clientWidth, host.clientHeight);
   });
   observer.observe(host);
 
-  const status = () => {
+  $('message').hidden = true;
+  $('credit').textContent = renderer.hasPicture
+    ? 'Imagery: USGS, USDA (The National Map) · © OpenStreetMap contributors'
+    : '© OpenStreetMap contributors';
+  const opening = picture && !renderer.hasPicture ? messageFor('PICTURE_FAILED') : notice;
+  if (opening) hud.toast(opening, config.NOTICE_MS);
+
+  const view = () => {
     const s = sim.state;
-    const end = s.result ? ` · ${s.result === 'won' ? 'YOU WON' : 'OVERRUN'}` : '';
-    const money = stressed ? 'stress test' : `$${s.money}`;
-    const note = notice && s.wave === 0 ? ` · ${notice}` : '';
-    return `Base ${Math.max(0, s.baseHealth)} · ${money} · Wave ${s.wave}/${level.waves.length}`
-      + ` · Zombies ${s.aliveCount}${end}${message ? ` · ${message}` : ''}${note}`;
+    return {
+      baseHealth: s.baseHealth,
+      baseMax: level.baseHealth,
+      money: stressed ? 'stress test' : s.money,
+      wave: s.wave,
+      waves: level.waves.length,
+      alive: s.aliveCount,
+      canStartWave: sim.canStartNextWave(),
+      speed,
+      paused,
+    };
   };
 
+  const showReadout = stressed || new URLSearchParams(location.search).get('fps') === '1';
   const meter = makeFrameMeter(config.FRAME_WINDOW_MS);
   document.addEventListener('visibilitychange', () => meter.reset(), { signal });
   let readoutAt = 0;
@@ -176,7 +183,6 @@ export async function startGame({ osm, center, picture, config, stress = null, n
   };
 
   let last = performance.now();
-  let shown = '';
   let request = 0;
   const frame = (now) => {
     const elapsed = now - last;
@@ -188,16 +194,18 @@ export async function startGame({ osm, center, picture, config, stress = null, n
         refill();
       }
     }
-    if (now - readoutAt >= config.READOUT_EVERY_MS) {
+    if (showReadout && now - readoutAt >= config.READOUT_EVERY_MS) {
       readoutAt = now;
       readout();
     }
-    renderer.draw(sim, camera, sim.drainEvents(), null);
-    const text = status();
-    if (text !== shown) {
-      shown = text;
-      $('status').textContent = text;
+    const events = sim.drainEvents();
+    for (const event of events) {
+      if (event.kind === 'waveCleared') {
+        hud.toast(`Wave ${event.wave} ${event.early ? 'bonus' : 'cleared'}  +$${config.WAVE_BONUS}`);
+      }
     }
+    renderer.draw(sim, camera, events, null);
+    hud.update(view());
     request = requestAnimationFrame(frame);
   };
   request = requestAnimationFrame(frame);
@@ -209,10 +217,9 @@ export async function startGame({ osm, center, picture, config, stress = null, n
       cancelAnimationFrame(request);
       observer.disconnect();
       renderer.destroy();
+      hud.destroy();
       // Destroying the renderer loses the canvas's WebGL context for good: the next game gets a new one.
       canvas.replaceWith(canvas.cloneNode(false));
-      $('newplace').hidden = true;
-      $('status').textContent = '';
       $('readout').textContent = '';
     },
   };

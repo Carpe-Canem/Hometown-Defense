@@ -10,6 +10,12 @@ html, body {
   user-select: none;
 }
 
+:root {
+  --pad: 8px;
+  --top-h: 80px; /* the top bar, above the safe area */
+  --bottom-h: calc(44px + 2 * var(--pad)); /* the bottom bar, above the safe area */
+}
+
 #stage {
   position: fixed;
   inset: 0;
@@ -28,30 +34,130 @@ html, body {
   pointer-events: none;
 }
 
-#status {
+#message {
   top: calc(8px + env(safe-area-inset-top));
   left: calc(8px + env(safe-area-inset-left));
-  max-width: calc(50% - 28px);
+  max-width: calc(100% - 32px);
+}
+
+#message[hidden] {
+  display: none;
 }
 
 #readout {
-  top: calc(8px + env(safe-area-inset-top));
+  top: calc(var(--top-h) + 4px + env(safe-area-inset-top));
   right: calc(8px + env(safe-area-inset-right));
-  max-width: calc(50% - 28px);
+  max-width: calc(100% - 32px);
   text-align: right;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  touch-action: none;
 }
 
 #readout:empty {
   display: none;
 }
 
-#controls {
+/* The bars and, later, everything else that belongs to a game. */
+
+.bar {
   position: fixed;
-  right: calc(8px + env(safe-area-inset-right));
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  padding-left: calc(var(--pad) + env(safe-area-inset-left));
+  padding-right: calc(var(--pad) + env(safe-area-inset-right));
+  background: rgb(0 0 0 / 0.65);
+  touch-action: none; /* a drag that starts here moves nothing */
+}
+
+.hud-top {
+  top: 0;
+  height: calc(var(--top-h) + env(safe-area-inset-top));
+  padding-top: calc(var(--pad) + env(safe-area-inset-top));
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-row {
   display: flex;
+  align-items: center;
   gap: 8px;
+}
+
+.health {
+  flex: 0 1 160px;
+  height: 12px;
+  overflow: hidden;
+  background: #333;
+  border-radius: 3px;
+}
+
+.health .fill {
+  display: block;
+  height: 100%;
+  background: #35e06a;
+}
+
+.health.low .fill {
+  background: #ff4040;
+}
+
+.money {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+.hud-row .pause {
+  margin-left: auto;
+}
+
+.wave-line {
+  line-height: 20px;
+}
+
+.hud-bottom {
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: var(--pad);
+  padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
+}
+
+.hud-bottom .next {
+  flex: 0 1 320px;
+}
+
+.toast {
+  position: fixed;
+  bottom: calc(var(--bottom-h) + 24px + env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 6px 12px;
+  text-align: center;
+  white-space: pre-wrap;
+  background: rgb(0 0 0 / 0.8);
+  border-radius: 6px;
+  transform: translateX(-50%);
+  touch-action: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0s 0.4s;
+}
+
+.toast.show {
+  opacity: 1;
+  visibility: inherit; /* never through a screen that hides the game */
+  transition: opacity 0.15s;
+}
+
+button:disabled {
+  color: #999;
+  border-color: #555;
 }
 
 button {
@@ -69,7 +175,7 @@ button {
 #credit {
   position: fixed;
   left: calc(8px + env(safe-area-inset-left));
-  bottom: calc(4px + env(safe-area-inset-bottom));
+  bottom: calc(var(--bottom-h) + 4px + env(safe-area-inset-bottom));
   font-size: 10px;
   opacity: 0.8;
   text-shadow: 0 0 3px #000;
@@ -100,11 +206,6 @@ button {
 .screen p,
 .screen h1 {
   margin: 0;
-}
-
-.screen button:disabled {
-  color: #999;
-  border-color: #555;
 }
 
 .centered {
@@ -223,6 +324,6 @@ button {
 }
 
 /* While a screen is up the game keeps its size but is not seen or reachable. */
-.menu :is(#stage, #status, #readout, #controls, #credit) {
+.menu :is(#stage, #ui, #message, #readout, #credit) {
   visibility: hidden;
 }

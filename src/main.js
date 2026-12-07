@@ -146,7 +146,8 @@ const params = new URLSearchParams(location.search);
 const start = params.has('fixture') || params.has('stress') ? playSample(params) : playPlaces();
 
 start.catch((error) => {
-  $('status').textContent = error.message;
+  $('message').textContent = error.message;
+  $('message').hidden = false;
   document.body.classList.remove('menu');
   console.error(error);
 });

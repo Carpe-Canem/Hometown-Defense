@@ -10,14 +10,11 @@
 </head>
 <body>
   <div id="stage"><canvas id="game"></canvas></div>
-  <div id="status" class="panel">Loading…</div>
-  <div id="readout" class="panel"></div>
-  <div id="controls">
-    <button id="wave" type="button">Next wave</button>
-    <button id="speed" type="button">1x</button>
-    <button id="pause" type="button">Pause</button>
-    <button id="newplace" type="button" hidden>New place</button>
+  <div id="ui">
+    <div id="hud"></div>
   </div>
+  <div id="message" class="panel">Loading…</div>
+  <div id="readout" class="panel"></div>
   <div id="credit">Imagery: USGS, USDA (The National Map) · © OpenStreetMap contributors</div>
   <div id="screen"></div>
   <script type="module" src="src/main.js"></script>
