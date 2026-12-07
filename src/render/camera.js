@@ -18,6 +18,13 @@ export function makeCamera(viewW, viewH, areaSize) {
       camera.x = 0;
       camera.y = 0;
     },
+    // The closest zoom at which the area still fills the view both ways, as near `x, y` as the edges allow.
+    cover(x, y) {
+      camera.ppm = limitPpm(Math.max(w, h) / areaSize);
+      camera.x = x;
+      camera.y = y;
+      limit();
+    },
     panBy(dxPx, dyPx) {
       camera.x -= dxPx / camera.ppm;
       camera.y -= dyPx / camera.ppm;

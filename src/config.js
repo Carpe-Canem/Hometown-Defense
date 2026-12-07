@@ -42,13 +42,12 @@ export const CONFIG = {
   BUILDING_DAMAGE_RANGE: 40,
 
   ZOMBIE: {
-    walker: { hp: 40, speed: 5, baseDamage: 1, reward: 2, exposure: 1 },
-    runner: { hp: 25, speed: 10, baseDamage: 1, reward: 3, exposure: 1 },
-    brute: { hp: 600, speed: 3.5, baseDamage: 10, reward: 25, exposure: 5 },
+    walker: { hp: 40, speed: 5, baseDamage: 1, reward: 2, exposure: 1, radius: 0.25 },
+    runner: { hp: 25, speed: 10, baseDamage: 1, reward: 3, exposure: 1, radius: 0.25 },
+    brute: { hp: 600, speed: 3.5, baseDamage: 10, reward: 25, exposure: 5, radius: 0.45 },
   },
   ZOMBIE_SPEED_JITTER: 0.15, // each zombie's speed is the type's times 1 +/- this
-  ZOMBIE_RADIUS: 0.25, // metres, true human size
-  ZOMBIE_SCALE: 1, // drawn-size multiplier
+  ZOMBIE_SCALE: 1, // multiplies each type's drawn radius (metres, true human size)
   MIN_DRAWN_PX: 1.5, // smallest drawn radius on screen
   ZOMBIE_CAPACITY: 2048,
 
@@ -160,6 +159,8 @@ export const CONFIG = {
     ringAlpha: 0.85,
     ringRadius: 4,
     ringWidth: 0.8,
+    rangeRing: { color: 0xffffff, alpha: 0.5, widthPx: 1.5 },
+    selected: { color: 0xffe14a, widthPx: 2.5 },
     defense: { rifle: 0x3da5ff, mg: 0xffd23f, molotov: 0xff6a2b },
     defenseRadius: 3,
     levelPipRadius: 0.8,

@@ -101,8 +101,9 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
   app.stage.addChild(world);
 
   const picture = pictureUrl ? await loadImage(pictureUrl) : null;
-  if (picture) {
-    const sprite = new Sprite(Texture.from(picture));
+  const pictureTexture = picture ? Texture.from(picture) : null;
+  if (pictureTexture) {
+    const sprite = new Sprite(pictureTexture);
     sprite.position.set(-half, -half);
     sprite.setSize(level.size, level.size);
     world.addChild(sprite);
@@ -128,7 +129,12 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
     dynamicProperties: { position: true, vertex: true, color: true, rotation: false, uvs: false },
   });
   const shots = new Graphics();
-  world.addChild(bloodSprite, ...stages, markers(level), defenses, fires, zombies, shots);
+  const selection = new Graphics();
+  world.addChild(bloodSprite, ...stages, markers(level), defenses, fires, zombies, shots, selection);
+  // Nothing is drawn outside the play-area square.
+  const edge = new Graphics().rect(-half, -half, level.size, level.size).fill(0xffffff);
+  world.addChild(edge);
+  world.mask = edge;
 
   const particles = []; // one per zombie slot
   const typeColors = ZOMBIE_TYPES.map((type) => STYLE.zombie[type]);
@@ -136,6 +142,7 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
   let stageKey = null;
   let defenseKey = null;
   let fireKey = null;
+  let markKey = null;
   let lastSim = null;
 
   function splat(x, y) {
@@ -150,9 +157,9 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
     }
   }
 
-  function readEvents(sim, now) {
+  function readEvents(events, now) {
     let painted = false;
-    for (const event of sim.drainEvents()) {
+    for (const event of events) {
       if (event.kind === 'kill') {
         splat(event.x, event.y);
         painted = true;
@@ -212,8 +219,10 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
       particles.push(particle);
       zombies.addParticle(particle);
     }
-    const radius = Math.max(config.ZOMBIE_RADIUS * config.ZOMBIE_SCALE, config.MIN_DRAWN_PX / ppm);
-    const scale = (radius * 2) / STYLE.zombieTexturePx;
+    const scales = ZOMBIE_TYPES.map((type) => {
+      const radius = Math.max(config.ZOMBIE[type].radius * config.ZOMBIE_SCALE, config.MIN_DRAWN_PX / ppm);
+      return (radius * 2) / STYLE.zombieTexturePx;
+    });
     for (let i = 0; i < particles.length; i++) {
       const particle = particles[i];
       if (i >= z.n || !z.alive[i]) {
@@ -223,8 +232,8 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
       }
       particle.x = z.x[i];
       particle.y = z.y[i];
-      particle.scaleX = scale;
-      particle.scaleY = scale;
+      particle.scaleX = scales[z.type[i]];
+      particle.scaleY = scales[z.type[i]];
       particle.tint = typeColors[z.type[i]];
     }
   }
@@ -237,8 +246,26 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
     shots.stroke({ width: STYLE.shotWidthPx / ppm, color: STYLE.shot });
   }
 
+  // A ring around the marked position and, with a range, how far it reaches. Lines keep their screen width.
+  function drawMark(mark, ppm) {
+    const key = mark ? `${mark.x},${mark.y},${mark.range},${ppm}` : '';
+    if (key === markKey) return;
+    markKey = key;
+    selection.clear();
+    if (!mark) return;
+    const { selected, rangeRing } = STYLE;
+    selection.circle(mark.x, mark.y, STYLE.ringRadius + selected.widthPx / ppm)
+      .stroke({ width: selected.widthPx / ppm, color: selected.color });
+    if (mark.range > 0) {
+      selection.circle(mark.x, mark.y, mark.range)
+        .stroke({ width: rangeRing.widthPx / ppm, color: rangeRing.color, alpha: rangeRing.alpha });
+    }
+  }
+
   return {
-    draw(sim, camera) {
+    hasPicture: Boolean(pictureTexture),
+    // `events` is what the caller drained from the simulation; `mark` is null or { x, y, range } in metres.
+    draw(sim, camera, events, mark) {
       const now = performance.now();
       const { state } = sim;
       if (sim !== lastSim) {
@@ -250,19 +277,22 @@ export async function createRenderer(canvas, level, pictureUrl, { map, config = 
       const origin = camera.worldToScreen(0, 0);
       world.position.set(origin.sx, origin.sy);
       world.scale.set(camera.ppm);
-      readEvents(sim, now);
+      readEvents(events, now);
       drawBuildings(state);
       drawDefenses(state);
       drawFires(state, now);
       drawZombies(state, camera.ppm);
       drawShots(now, camera.ppm);
+      drawMark(mark, camera.ppm);
       app.render();
     },
     resize() {
       app.renderer.resize(host.clientWidth, host.clientHeight);
     },
     destroy() {
-      app.destroy(false, { children: true });
+      // The shared pools are released too, and every drawing's shapes, so a new game starts clean.
+      app.destroy({ removeView: false, releaseGlobalResources: true }, { children: true, context: true });
+      pictureTexture?.destroy(true);
       blood.destroy(true);
       dot.destroy(true);
       brush.destroy();

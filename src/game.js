@@ -192,7 +192,7 @@ export async function startGame({ osm, center, picture, config, stress = null, n
       readoutAt = now;
       readout();
     }
-    renderer.draw(sim, camera);
+    renderer.draw(sim, camera, sim.drainEvents(), null);
     const text = status();
     if (text !== shown) {
       shown = text;

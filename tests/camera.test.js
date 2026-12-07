@@ -86,3 +86,17 @@ test('frame meter: average and slowest 1% over the last five seconds', () => {
   meter.reset();
   assert.equal(meter.stats().frames, 0);
 });
+
+test('cover fills the view and centers on a point', () => {
+  const c = makeCamera(390, 844, 600);
+  c.cover(0, 0);
+  near(c.ppm, 844 / 600, 1e-9);
+  near({ x: c.x, y: c.y }, { x: 0, y: 0 }, 1e-9);
+  c.cover(290, -290); // near a corner: held inside the area
+  const half = 390 / (844 / 600) / 2;
+  near({ x: c.x, y: c.y }, { x: 300 - half, y: 0 }, 1e-6); // the tall axis shows the whole area, so it stays centered
+  const wide = makeCamera(844, 390, 600);
+  wide.cover(0, 100);
+  near(wide.ppm, 844 / 600, 1e-9);
+  near(wide.y, 100, 1e-6);
+});
