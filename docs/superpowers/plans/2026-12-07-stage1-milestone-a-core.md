@@ -1,4 +1,4 @@
-# Hometown Defence Stage 1, Milestone A: Core Engine and Stress Test — Implementation Plan
+# Hometown Defense Stage 1, Milestone A: Core Engine and Stress Test — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Plain ES modules, no build step. PixiJS 8.23.0 (`vendor/pixi.min.mjs`, 913 KB, MIT). Node 26 built-in test runner. GitHub Pages.
 
-**Spec:** `docs/superpowers/specs/2026-12-07-hometown-defence-design.md`. Read it first. This plan covers the pure logic in spec sections 6 and 7.2 to 7.4, the drawing in 6.4, and the performance check in section 10.
+**Spec:** `docs/superpowers/specs/2026-12-07-hometown-defense-design.md`. Read it first. This plan covers the pure logic in spec sections 6 and 7.2 to 7.4, the drawing in 6.4, and the performance check in section 10.
 
 **Not in this milestone (Milestone B, planned after the owner's phone check):** the place picker, live requests to map services and their failure handling (including a server that answers 200 with a non-JSON error page, seen on 2026-12-07), storing map data on the device, the build menu and full heads-up display, horde markers when zoomed out, end screens, sharing links, the gore warning screen, home-screen icon.
 
@@ -16,7 +16,7 @@
 
 - No build step. No installed packages. `package.json` has no dependencies.
 - Files under `src/geo.js`, `src/config.js`, `src/levelgen/` and `src/sim/` import nothing from PixiJS, Leaflet or the DOM, and use no `window`, `document` or `performance`.
-- All asset and module paths are relative (the site is served from `/Hometown-Defence/`).
+- All asset and module paths are relative (the site is served from `/Hometown-Defense/`).
 - World coordinates: metres, origin at the play-area center, `x` east, `y` south. The play area is `-300..300` on both axes.
 - Every tunable number lives in `src/config.js`. No numbers from the tables below appear anywhere else.
 - The simulation is deterministic: same level, same seed, same commands at the same steps gives the same state. No `Math.random` and no clock reads in `src/sim/` or `src/levelgen/`.
@@ -451,4 +451,4 @@ Behavior:
 - [ ] **Step 3: Browser check.** Open `http://localhost:8000/?stress=1`. Passing means: the readout shows about 1,000 zombies and the page stays responsive while panning and zooming. With the processor slowed four times in the developer tools, record the average and slowest-1% frame rates at `?n=1000`, `?n=500` and `?n=250` in the commit message. These numbers are a report, not a gate: do not rework the renderer to hit a figure.
 - [ ] **Step 4: Commit** `feat: stress mode and frame-rate readout`.
 
-After Task 8 the master session reviews the branch, merges to `main`, and the owner checks `https://carpe-canem.github.io/Hometown-Defence/?stress=1` on an iPhone and iPad. The owner's result sets `MAX_ZOMBIES` for this version: 1,000 if it holds, otherwise the largest count that runs smoothly. The renderer is reworked only if even a few hundred do not run smoothly.
+After Task 8 the master session reviews the branch, merges to `main`, and the owner checks `https://carpe-canem.github.io/Hometown-Defense/?stress=1` on an iPhone and iPad. The owner's result sets `MAX_ZOMBIES` for this version: 1,000 if it holds, otherwise the largest count that runs smoothly. The renderer is reworked only if even a few hundred do not run smoothly.

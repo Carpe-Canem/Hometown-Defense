@@ -1,4 +1,4 @@
-# Hometown Defence: first version design
+# Hometown Defense: first version design
 
 Date: 2026-12-07
 Status: approved by the owner on 2026-12-07
@@ -53,7 +53,7 @@ The first version has failed, even if it works, if any of these are true:
 
 ## 3. Constraints
 
-- Hosted as a static site on GitHub Pages from the `main` branch root of the public repo `Carpe-Canem/Hometown-Defence` **(decided)**. Address: https://carpe-canem.github.io/Hometown-Defence/. The site is served from a sub-path, so all asset paths are relative.
+- Hosted as a static site on GitHub Pages from the `main` branch root of the public repo `Carpe-Canem/Hometown-Defense` **(decided)**. Address: https://carpe-canem.github.io/Hometown-Defense/. The site is served from a sub-path, so all asset paths are relative.
 - No server of our own. Everything runs in the browser against public map services.
 - The repo is public, so anything in the page, including any service key, is visible to anyone.
 - No build step **(call)**: plain HTML, CSS and JavaScript modules that Pages serves as they are. Third-party libraries are copied into the repo, not loaded from a content delivery network.
