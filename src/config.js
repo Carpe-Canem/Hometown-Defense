@@ -81,6 +81,15 @@ export const CONFIG = {
   DAMAGE_STAGES: [25, 100, 250], // exposure for damaged, burning, burnt out
   GRID_CELL: 20,
 
+  STRESS_SEED: 12345,
+  STRESS_BRUTE_SHARE: 0.02,
+  FRAME_WINDOW_MS: 5000, // span of the frame-rate readout
+  READOUT_EVERY_MS: 500,
+
+  TAP_SLOP_PX: 8, // a pointer that moved less than this was a tap
+  TAP_REACH_PX: 22, // how near a position a tap must be
+  WHEEL_ZOOM: 0.0015, // zoom per pixel of wheel travel
+
   MAX_ZOOM_PPM: 40, // closest zoom, screen pixels per metre
   MAX_PIXEL_RATIO: 2,
   BLOOD_TEXTURE_PX: 2048,

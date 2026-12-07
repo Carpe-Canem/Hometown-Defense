@@ -75,3 +75,27 @@ export function makeStepper(config) {
     },
   };
 }
+
+// Frame rate over the most recent `windowMs` of frames.
+export function makeFrameMeter(windowMs) {
+  const times = [];
+  let total = 0;
+  return {
+    add(ms) {
+      times.push(ms);
+      total += ms;
+      while (times.length > 1 && total - times[0] >= windowMs) total -= times.shift();
+    },
+    reset() {
+      times.length = 0;
+      total = 0;
+    },
+    // fps: average. low: the frame rate of the slowest 1% of frames.
+    stats() {
+      if (!times.length) return { fps: 0, low: 0, frames: 0 };
+      const worst = [...times].sort((a, b) => b - a).slice(0, Math.ceil(times.length / 100));
+      const mean = worst.reduce((sum, ms) => sum + ms, 0) / worst.length;
+      return { fps: (times.length * 1000) / total, low: 1000 / mean, frames: times.length };
+    },
+  };
+}

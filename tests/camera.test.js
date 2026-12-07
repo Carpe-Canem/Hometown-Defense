@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeCamera, makeStepper } from '../src/render/camera.js';
+import { makeCamera, makeStepper, makeFrameMeter } from '../src/render/camera.js';
 import { CONFIG } from '../src/config.js';
 import { near } from './helpers/assert.js';
 
@@ -69,4 +69,20 @@ test('returning to a background tab does not fast-forward', () => {
   assert.equal(st.advance(5 * 60 * 1000, 1), 5);
   assert.ok(st.advance(1000 / 60, 1) <= 1);
   assert.equal(makeStepper(CONFIG).advance(5 * 60 * 1000, 2), 10);
+});
+
+test('frame meter: average and slowest 1% over the last five seconds', () => {
+  const meter = makeFrameMeter(5000);
+  assert.deepEqual(meter.stats(), { fps: 0, low: 0, frames: 0 });
+  for (let k = 0; k < 198; k++) meter.add(10);
+  meter.add(40);
+  meter.add(60);
+  const s = meter.stats();
+  assert.equal(s.frames, 200);
+  near(s.fps, 200 / 2.08, 1e-9);
+  near(s.low, 1000 / 50, 1e-9); // mean of the two slowest frames
+  for (let k = 0; k < 500; k++) meter.add(10);
+  near(meter.stats(), { fps: 100, low: 100, frames: 500 }, 1e-9);
+  meter.reset();
+  assert.equal(meter.stats().frames, 0);
 });
