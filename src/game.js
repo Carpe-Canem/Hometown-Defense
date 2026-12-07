@@ -10,9 +10,10 @@ import { makeCamera, makeStepper, makeFrameMeter } from './render/camera.js';
 import { createRenderer } from './render/renderer.js';
 import { messageFor } from './messages.js';
 import { createHud } from './ui/hud.js';
+import { createBuildMenu } from './ui/buildmenu.js';
+import { menuFor } from './play/menu.js';
 
-const CYCLE = [null, 'rifle', 'mg', 'molotov'];
-const NAMES = { rifle: 'Rifle', mg: 'Machine gun', molotov: 'Molotov' };
+const STRESS_ARMS = ['rifle', 'mg', 'molotov']; // in turn, over the positions
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,7 +27,7 @@ function plainMapData(osm, frame, config) {
 
 // Puts a defense on every position and returns a function that keeps `count` zombies alive.
 function stressTest(sim, level, config, count) {
-  level.positions.forEach((position, i) => sim.build(position.id, CYCLE[1 + (i % (CYCLE.length - 1))]));
+  level.positions.forEach((position, i) => sim.build(position.id, STRESS_ARMS[i % STRESS_ARMS.length]));
   const rng = makeRng(config.STRESS_SEED);
   return () => {
     while (sim.state.aliveCount < count) {
@@ -121,14 +122,48 @@ export async function startGame({ osm, center, picture, config, stress = null, n
     onPause: () => { paused = !paused; },
   });
 
-  const cycleDefense = (position) => {
-    const defense = sim.state.defenses.find((d) => d.positionId === position.id);
-    const next = CYCLE[(CYCLE.indexOf(defense?.type ?? null) + 1) % CYCLE.length];
-    if (defense && !sim.sell(position.id)) return;
-    if (!next) hud.toast('Sold');
-    else if (sim.build(position.id, next)) hud.toast(`Built: ${NAMES[next]}`);
-    else hud.toast(`Cannot build ${NAMES[next]} ($${config.DEFENSE[next].cost})`);
+  // The build menu follows the selected position; the renderer marks it.
+  let selected = null;
+  let mark = null;
+  let asked = ''; // what the menu was last worked out from
+  let shown = ''; // what it shows
+  const refreshMenu = () => {
+    if (!selected) return;
+    const defense = sim.state.defenses.find((d) => d.positionId === selected.id) ?? null;
+    const from = `${selected.id}|${sim.state.money}|${defense?.type}|${defense?.level}`;
+    if (from === asked) return;
+    asked = from;
+    const model = menuFor(defense, sim.state.money, config);
+    mark = { x: selected.x, y: selected.y, range: model.range ?? 0 };
+    const answer = JSON.stringify(model);
+    if (answer === shown) return;
+    shown = answer;
+    menu.show(model);
   };
+  const select = (position) => {
+    selected = position;
+    asked = '';
+    shown = '';
+    if (selected) {
+      refreshMenu();
+    } else {
+      mark = null;
+      menu.hide();
+    }
+  };
+  const command = (done) => {
+    if (!done) hud.toast('Not enough money');
+    refreshMenu();
+  };
+  const menu = createBuildMenu($('ui'), {
+    onBuild: (type) => command(sim.build(selected.id, type)),
+    onUpgrade: () => command(sim.upgrade(selected.id)),
+    onSell: () => {
+      sim.sell(selected.id);
+      refreshMenu();
+    },
+    onClose: () => select(null),
+  });
 
   listen(canvas, camera, (point) => {
     let best = null;
@@ -141,7 +176,7 @@ export async function startGame({ osm, center, picture, config, stress = null, n
         reach = d;
       }
     }
-    if (best) cycleDefense(best);
+    select(best);
   }, signal);
 
   const observer = new ResizeObserver(() => {
@@ -204,7 +239,8 @@ export async function startGame({ osm, center, picture, config, stress = null, n
         hud.toast(`Wave ${event.wave} ${event.early ? 'bonus' : 'cleared'}  +$${config.WAVE_BONUS}`);
       }
     }
-    renderer.draw(sim, camera, events, null);
+    refreshMenu();
+    renderer.draw(sim, camera, events, mark);
     hud.update(view());
     request = requestAnimationFrame(frame);
   };
@@ -218,6 +254,7 @@ export async function startGame({ osm, center, picture, config, stress = null, n
       observer.disconnect();
       renderer.destroy();
       hud.destroy();
+      menu.destroy();
       // Destroying the renderer loses the canvas's WebGL context for good: the next game gets a new one.
       canvas.replaceWith(canvas.cloneNode(false));
       $('readout').textContent = '';
