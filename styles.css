@@ -161,6 +161,50 @@ button:disabled {
   border-color: #555;
 }
 
+/* Horde marks: never in the way of a tap. The layer itself takes no room. */
+
+.marks {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.mark .count {
+  position: absolute;
+  top: -16px;
+  left: -16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  font-size: 11px;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  background: rgb(0 0 0 / 0.75);
+  border: 2px solid #ff4040;
+  border-radius: 50%;
+}
+
+/* A triangle just outside the circle, turned about the circle's middle. */
+.mark .arrow {
+  position: absolute;
+  top: -7px;
+  left: 17px;
+  border-style: solid;
+  border-width: 7px 0 7px 10px;
+  border-color: transparent transparent transparent #ff4040;
+  transform-origin: -17px 7px;
+}
+
 /* The build menu. */
 
 .sheet {

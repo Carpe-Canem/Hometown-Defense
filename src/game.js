@@ -11,6 +11,8 @@ import { createRenderer } from './render/renderer.js';
 import { messageFor } from './messages.js';
 import { createHud } from './ui/hud.js';
 import { createBuildMenu } from './ui/buildmenu.js';
+import { createHordeMarks } from './ui/hordemarks.js';
+import { findHordes } from './play/hordes.js';
 import { menuFor } from './play/menu.js';
 
 const STRESS_ARMS = ['rifle', 'mg', 'molotov']; // in turn, over the positions
@@ -121,6 +123,10 @@ export async function startGame({ osm, center, picture, config, stress = null, n
     onSpeed: () => { speed = config.SPEEDS[(config.SPEEDS.indexOf(speed) + 1) % config.SPEEDS.length]; },
     onPause: () => { paused = !paused; },
   });
+
+  const marks = createHordeMarks($('ui'));
+  let hordes = [];
+  let hordesAt = -Infinity;
 
   // The build menu follows the selected position; the renderer marks it.
   let selected = null;
@@ -242,6 +248,13 @@ export async function startGame({ osm, center, picture, config, stress = null, n
     refreshMenu();
     renderer.draw(sim, camera, events, mark);
     hud.update(view());
+    if (now - hordesAt >= config.HORDE_EVERY_MS) {
+      hordesAt = now;
+      hordes = findHordes(sim.state, level.lanes, config);
+    }
+    // Counts sit on the hordes only while the zombies are too small to be seen for themselves.
+    const small = config.ZOMBIE.walker.radius * config.ZOMBIE_SCALE * camera.ppm < config.HORDE_MARK_BELOW_PX;
+    marks.update(hordes, camera, hud.box(), small);
     request = requestAnimationFrame(frame);
   };
   request = requestAnimationFrame(frame);
@@ -255,6 +268,7 @@ export async function startGame({ osm, center, picture, config, stress = null, n
       renderer.destroy();
       hud.destroy();
       menu.destroy();
+      marks.destroy();
       // Destroying the renderer loses the canvas's WebGL context for good: the next game gets a new one.
       canvas.replaceWith(canvas.cloneNode(false));
       $('readout').textContent = '';
