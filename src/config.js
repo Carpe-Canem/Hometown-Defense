@@ -107,6 +107,7 @@ export const CONFIG = {
   CACHE_MAX_PLACES: 4,
   CACHE_MAX_SEARCHES: 20,
   PICTURE_PX: 1536,
+  PICTURE_SAMPLE_PX: 16, // side of the copy checked for no coverage
   BLANK_MAX: 8, // every sampled color channel at or below this means no coverage
   SHARE_DECIMALS: 5,
   LOCATION_TIMEOUT_MS: 10000,
